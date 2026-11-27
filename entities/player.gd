@@ -3,6 +3,7 @@ extends CharacterBody3D
 const Combat = preload("res://components/combat.gd")
 const Catalog = preload("res://resources/weapons/catalog.gd")
 const KNIGHT = preload("res://assets/kaykit/adventurers/Knight.glb")
+const Prop = preload("res://interactables/arena_prop.gd")
 const PLAYER_LAYER := 2
 
 @export var speed: float = 5.5
@@ -34,7 +35,7 @@ var last_visual_position := Vector3.ZERO
 
 func _ready() -> void:
 	collision_layer = PLAYER_LAYER
-	collision_mask = 1 | PLAYER_LAYER
+	collision_mask = 1 | PLAYER_LAYER | Prop.PROP_LAYER
 	appearance = Node3D.new()
 	add_child(appearance)
 	combat = Combat.new()

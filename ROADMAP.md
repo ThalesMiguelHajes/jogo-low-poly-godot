@@ -30,10 +30,16 @@
 - [x] Validar o ciclo de partida com duas instâncias headless.
 - [ ] Conferir escala dos modelos, animações e legibilidade do placar em duas janelas.
 
+## Fase 05
+
+- [x] Implementar objetos físicos com posse exclusiva, arremesso, dano e destruição.
+- [x] Adicionar espinhos, chamas e quatro níveis de caos configuráveis no lobby.
+- [x] Validar posse, soltura, impacto físico e aviso de armadilha em duas instâncias headless.
+- [ ] Conferir arremessos e avisos de armadilha em duas janelas.
+
 ## Próximas fases
 
 - [ ] Adicionar espada e escudo, martelo, adagas e arco após validar o combate com as três armas iniciais.
-- [ ] 05. Objetos, arremessos e níveis de caos.
 - [ ] 06. Blockout dos cinco mapas e testes de desempenho.
 - [ ] 07. Modos adicionais.
 - [ ] 08. Arte, animação, som e balanceamento.

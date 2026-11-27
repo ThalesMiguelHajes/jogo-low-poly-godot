@@ -1,11 +1,12 @@
 extends CanvasLayer
 
 signal ready_changed(is_ready: bool, nickname: String, weapon_id: StringName, color_index: int)
-signal configure_requested(mode: int, duration: int, score_limit: int, rounds: int, max_players: int)
+signal configure_requested(mode: int, duration: int, score_limit: int, rounds: int, max_players: int, chaos_level: int, hazards_enabled: bool)
 signal advance_requested
 signal leave_requested
 
 const Catalog = preload("res://resources/weapons/catalog.gd")
+const CHAOS_NAMES := ["Low", "Normal", "High", "Absolute Chaos"]
 const COLOR_NAMES := ["Azul", "Vermelho", "Amarelo", "Verde", "Roxo", "Rosa", "Turquesa", "Laranja"]
 const Flow = preload("res://systems/match_flow.gd")
 
@@ -23,6 +24,8 @@ var duration: SpinBox
 var score_limit: SpinBox
 var rounds: SpinBox
 var max_players: SpinBox
+var chaos: OptionButton
+var hazards: CheckButton
 var settings: GridContainer
 var advance_button: Button
 
@@ -86,6 +89,16 @@ func _ready() -> void:
 	score_limit = _number("Limite de pontos", 1, 50)
 	rounds = _number("Rodadas", 1, 9)
 	max_players = _number("Vagas", 2, 8)
+	_setting_label("Chaos Level")
+	chaos = OptionButton.new()
+	for label in CHAOS_NAMES:
+		chaos.add_item(label)
+	chaos.item_selected.connect(func(_index: int) -> void: _send_settings())
+	settings.add_child(chaos)
+	_setting_label("Eventos")
+	hazards = CheckButton.new()
+	hazards.toggled.connect(func(_active: bool) -> void: _send_settings())
+	settings.add_child(hazards)
 	advance_button = Button.new()
 	advance_button.pressed.connect(func() -> void: advance_requested.emit())
 	column.add_child(advance_button)
@@ -117,6 +130,8 @@ func render(view: Dictionary, local_id: int) -> void:
 	info.text += " · %d/%d" % [view.players.size(), view.max_players]
 	if in_lobby:
 		info.text += "\n%d rodadas" % view.rounds if last_man else "\n%d pontos para vencer" % view.score_limit
+		var event_setting := "eventos ativos" if view.hazards_enabled else "eventos desligados"
+		info.text += "\n%s · %s" % [CHAOS_NAMES[view.chaos_level], event_setting]
 	else:
 		var winner_names := PackedStringArray()
 		for id: int in view.winners:
@@ -142,6 +157,8 @@ func render(view: Dictionary, local_id: int) -> void:
 	score_limit.set_value_no_signal(view.score_limit)
 	rounds.set_value_no_signal(view.rounds)
 	max_players.set_value_no_signal(view.max_players)
+	chaos.select(view.chaos_level)
+	hazards.set_pressed_no_signal(view.hazards_enabled)
 	score_limit.editable = not last_man
 	rounds.editable = last_man
 	advance_button.visible = host
@@ -170,5 +187,5 @@ func _send_profile() -> void:
 			Catalog.ALL[weapon_choice.selected].id, color_choice.selected)
 
 func _send_settings() -> void:
-	if max_players != null:
-		configure_requested.emit(mode.selected, int(duration.value) * 60, int(score_limit.value), int(rounds.value), int(max_players.value))
+	if hazards != null:
+		configure_requested.emit(mode.selected, int(duration.value) * 60, int(score_limit.value), int(rounds.value), int(max_players.value), chaos.selected, hazards.button_pressed)

@@ -11,3 +11,5 @@ A suíte de rede também verifica a seleção replicada de armas diferentes, o c
 Execute `bash tests/network.sh tests/match.gd` para validar prontidão, seleção de arma e cor no lobby, placar de FFA, rodadas de LMS e replicação das telas de resultado. O teste usa uma eliminação controlada para verificar o fluxo de partida. A suíte de combate continua exercitando golpes enviados pelo cliente.
 
 A aparência dos modelos e o encaixe das armas na câmera top-down precisam de conferência em duas janelas.
+
+Execute `bash tests/network.sh tests/chaos.gd` para validar configuração de caos, posse exclusiva, soltura, novo pickup, impacto de corpo rígido, dano, knockback e barril quebrado. O teste também verifica aviso de armadilha, dano único durante a ativação e replicação no cliente. A conferência visual de arremessos e indicativos de perigo permanece manual.

@@ -7,6 +7,8 @@ var panel: PanelContainer
 var special: Label
 var objective: Label
 var scoreboard: Label
+var environment: Label
+var interaction: Label
 const Flow = preload("res://systems/match_flow.gd")
 
 func _ready() -> void:
@@ -27,11 +29,16 @@ func _ready() -> void:
 	column.add_child(special)
 	objective = Label.new()
 	column.add_child(objective)
+	interaction = Label.new()
+	column.add_child(interaction)
+	environment = Label.new()
+	environment.add_theme_color_override("font_color", Color("#ffd166"))
+	column.add_child(environment)
 	scoreboard = Label.new()
 	column.add_child(scoreboard)
 	panel.hide()
 
-func update_values(combat: SteelCombat, view: Dictionary, active: bool, show_scores: bool) -> void:
+func update_values(combat: SteelCombat, view: Dictionary, active: bool, show_scores: bool, carried: String, hazard_notice: String) -> void:
 	panel.visible = active
 	health.max_value = combat.rules.max_health
 	stamina.max_value = combat.rules.max_stamina
@@ -52,6 +59,10 @@ func update_values(combat: SteelCombat, view: Dictionary, active: bool, show_sco
 		for id: int in view.players:
 			lines.append("%s · %d" % [view.players[id].nickname, view.scores.get(id, 0)])
 		scoreboard.text = "\n".join(lines)
+	interaction.visible = combat.health > 0
+	interaction.text = "E · Pegar objeto" if carried.is_empty() else carried + " · R arremessa · G solta"
+	environment.text = hazard_notice
+	environment.visible = not hazard_notice.is_empty()
 	special.visible = combat.health > 0
 	var cooldown := " (%.1f s)" % combat.special_wait if combat.special_wait > 0.0 else ""
 	special.text = "Q · " + combat.weapon.special_name + cooldown

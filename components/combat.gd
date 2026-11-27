@@ -142,7 +142,7 @@ func receive_hit(direction: Vector3, attack: Attack, attacker: SteelCombat = nul
 	if state == State.DEAD or (state == State.DODGING and remaining > rules.dodge_duration - rules.dodge_invulnerability):
 		return
 	var damage := attack.damage
-	if state == State.BLOCKING and (-direction).dot(-global_basis.z) >= rules.block_facing_dot:
+	if attack.blockable and state == State.BLOCKING and (-direction).dot(-global_basis.z) >= rules.block_facing_dot:
 		if attacker != null and parry_remaining > 0.0 and stamina >= rules.parry_cost:
 			stamina -= rules.parry_cost
 			parry_remaining = 0.0

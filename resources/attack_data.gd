@@ -12,3 +12,4 @@ extends Resource
 @export var guard_damage := 24.0
 @export var radial := false
 @export var advance_speed := 0.0
+@export var blockable := true

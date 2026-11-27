@@ -1,8 +1,6 @@
 extends Node3D
 
 const TABLE = preload("res://assets/kaykit/dungeon/table_long.gltf.glb")
-const CHAIR = preload("res://assets/kaykit/dungeon/chair.gltf.glb")
-const BARREL = preload("res://assets/kaykit/dungeon/barrel_small.gltf.glb")
 const MARKET = preload("res://assets/kaykit/medieval/building_market_red.gltf")
 
 const SPAWNS: Array[Vector3] = [
@@ -32,10 +30,6 @@ func _ready() -> void:
 		_box(Vector3(0, 0.4, z), Vector3(22, 0.8, 0.5), Color("#525662"))
 	_prop(TABLE, Vector3(-6, 0, -5), Vector3(1.4, 0.7, 2.8), 0.7)
 	_prop(TABLE, Vector3(6, 0, 5), Vector3(1.4, 0.7, 2.8), 0.7)
-	_prop(CHAIR, Vector3(-7.3, 0, -5), Vector3(0.75, 1.18, 0.75))
-	_prop(CHAIR, Vector3(7.3, 0, 5), Vector3(0.75, 1.18, 0.75))
-	_prop(BARREL, Vector3(-6, 0, 5), Vector3(1, 1, 1))
-	_prop(BARREL, Vector3(6, 0, -5), Vector3(1, 1, 1))
 	_prop(MARKET, Vector3(-6, 0, -10.7), Vector3(3.6, 1.95, 2.6), 2.0)
 	_prop(MARKET, Vector3(6, 0, -10.7), Vector3(3.6, 1.95, 2.6), 2.0)
 	for x in range(-10, 11, 2):

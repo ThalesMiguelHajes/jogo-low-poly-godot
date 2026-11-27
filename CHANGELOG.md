@@ -14,3 +14,6 @@
 - Lobby com apelido, cor, arma, prontidão e configurações do host.
 - Partidas Free for All e Last Man Standing, com cronômetro, placar e resultados.
 - Cavaleiro animado, espada, machado e objetos de cenário KayKit sob CC0.
+- Cadeiras e barris pegáveis, arremessáveis e sincronizados pelo host.
+- Dano e knockback por impacto, barris quebráveis e eventos sinalizados de espinhos e fogo.
+- Quatro níveis de caos e opção de desligar eventos no lobby.

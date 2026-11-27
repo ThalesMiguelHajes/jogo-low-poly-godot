@@ -7,3 +7,5 @@ A versão 2 do protocolo acrescenta o estado de bloqueio aos inputs frequentes e
 A versão 3 acrescenta o identificador da arma ao registro do cliente. O host o resolve pelo catálogo e replica a escolha no roster confiável. Pressionar, soltar e cancelar ataque são intenções confiáveis. O host mede a carga e calcula parry, especiais e cooldown. Host e cliente devem executar a mesma revisão do jogo.
 
 A versão 4 replica perfis, configurações de lobby, pontuação e fases por mensagens confiáveis. O host processa eliminações, cronômetro e regras de respawn. Entradas novas ficam restritas ao lobby. Host e cliente precisam da mesma revisão.
+
+A versão 5 recebe intenções confiáveis de pegar, soltar e arremessar. Só o host resolve posse, colisões, destruição, dano e sorteio de eventos. Objetos e armadilhas são replicados em um canal separado dos jogadores. As transições de fase enviam o estado completo e usam uma revisão de rodada para descartar snapshots antigos.

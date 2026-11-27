@@ -1,0 +1,14 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/prop_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/kaykit/dungeon/barrel_small.gltf.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Barril"
+model = ExtResource("2")
+mass = 2.5
+throw_speed = 11.0
+max_damage = 33.0
+max_knockback = 10.0
+break_speed = 8.0
