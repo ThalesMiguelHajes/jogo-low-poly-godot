@@ -169,6 +169,7 @@ func simulate(delta: float, allow_respawn: bool = true, carrying: bool = false) 
 
 func present_elimination() -> void:
 	collision_layer = 0
+	effects.clear_dodge_trail()
 	_update_visibility()
 
 func reset_for_spawn() -> void:
@@ -186,6 +187,7 @@ func reset_for_spawn() -> void:
 	last_visual_position = position
 	visual_velocity = Vector3.ZERO
 	effects.clear_trail()
+	effects.clear_dodge_trail()
 	combat.reset()
 	collision_layer = PLAYER_LAYER
 	_update_visibility()
@@ -209,6 +211,7 @@ func apply_snapshot(at: Vector3, yaw: float, stats: Vector4, special_wait: float
 		seen_feedback = int(visual.z)
 		pickup_time = 0.0
 		throw_time = 0.0
+		effects.clear_dodge_trail()
 	_read_visual(visual)
 	_update_visibility()
 
@@ -241,6 +244,7 @@ func _process(delta: float) -> void:
 	var motion := basis.inverse() * visual_velocity
 	pickup_time = maxf(0.0, pickup_time - delta)
 	throw_time = maxf(0.0, throw_time - delta)
+	effects.update_dodge_trail(delta, combat.state == Combat.State.DODGING)
 	var charge_glow := 0.0
 	if combat.state == Combat.State.CHARGING:
 		charge_glow = clampf(visual_clock / combat.rules.charge_threshold, 0.0, 1.0)

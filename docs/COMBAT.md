@@ -11,3 +11,5 @@ Os valores ficam no Resource da arma equipada. O machado usa cortes laterais com
 A arma acompanha o encaixe da mão do rig KayKit. Cada AttackData define `animation`, `motion`, `contact_pose` e `finish_pose`. Os dois últimos valores são frações do clipe e delimitam as poses mostradas na janela ativa do host. Ajuste esses valores no Resource de cada arma para refinar o encaixe entre a pose, a silhueta do golpe e o rastro. Os tempos de acerto continuam em `windup`, `active` e `recovery`.
 
 Golpes normais, carregados e especiais têm rastros distintos. Acertos, bloqueios e aparos produzem faíscas. Com um objeto na mão, o clique esquerdo arremessa e o direito solta. Ataques de arma, especiais e bloqueio ficam indisponíveis enquanto o objeto estiver na mão.
+
+A esquiva deixa duas linhas azuladas ao longo do deslocamento. O rastro se apaga em até 0,22 s após o último ponto. Cada instância desenha o efeito com as posições já sincronizadas da esquiva.

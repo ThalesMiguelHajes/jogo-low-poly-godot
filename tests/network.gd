@@ -49,6 +49,13 @@ func _host(port: int) -> void:
 		return
 	if not await _until(func() -> bool: return session.players[remote].combat.special_wait > 0.0, "host accepts spear special"):
 		return
+	if not await _until(func() -> bool: return session.players[remote].combat.state == Combat.State.RECOVERY, "spear lunge finishes on host"):
+		return
+	Input.action_press("move_up")
+	session._send_action(Combat.Action.DODGE)
+	if not await _until(func() -> bool: return session.players[1].effects.dodge_instance.visible, "host dodge draws a trail"):
+		return
+	Input.action_release("move_up")
 	if not await _until(func() -> bool: return session.players.size() == 1, "client despawn"):
 		return
 	if not await _until(func() -> bool: return session.flow.phase == Flow.Phase.FINAL_RESULT, "match ends after disconnect"):
@@ -98,6 +105,11 @@ func _client(port: int, host_ip: String) -> void:
 	if not await _until(func() -> bool: return player.combat.special_wait > 0.0, "replicated cooldown"):
 		return
 	if not await _until(func() -> bool: return player.position.distance_to(pre_thrust) > 0.75, "replicated spear lunge"):
+		return
+	var host_trail := session.players[1].effects.dodge_instance
+	if not await _until(func() -> bool: return host_trail.visible and host_trail.mesh.get_surface_count() == 2, "client sees the host dodge trail"):
+		return
+	if not await _until(func() -> bool: return not host_trail.visible, "remote dodge trail fades"):
 		return
 	session._leave()
 	if not _check(session.players.is_empty() and root.get_camera_3d() == session.preview, "client cleanup"):

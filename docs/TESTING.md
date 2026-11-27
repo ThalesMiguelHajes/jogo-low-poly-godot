@@ -21,3 +21,5 @@ A conferência gráfica do hub usou duas janelas a 1152 × 720. O fluxo passou p
 Execute `bash tests/network.sh tests/modes.gd` para validar os cinco modos novos. A suíte verifica balanceamento com preferências em conflito, fogo amigo, colina contestada e rotativa, roubo e devolução de bandeira, melhor de três encerrada na segunda vitória e substituição das armas por punhos na Taverna. O cliente confirma os resultados replicados. Cenas com mais de dois jogadores e a leitura visual dos objetivos ainda precisam de teste em partidas reais.
 
 As suítes de combate e caos verificam rastro e impacto no cliente, o roteamento dos cliques com item na mão e o bloqueio após uma nova pressão com as mãos livres. Uma cena temporária em modo gráfico permitiu conferir o encaixe no rig e os rastros de espada, machado e lança.
+
+A suíte de rede verifica que a esquiva do host produz um rastro visível no cliente e que o efeito desaparece sozinho.

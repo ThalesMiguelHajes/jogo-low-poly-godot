@@ -4,17 +4,27 @@ const Attack = preload("res://resources/attack_data.gd")
 const Combat = preload("res://components/combat.gd")
 const SEGMENTS := 16
 const IMPACT_DURATION := 0.23
+const DODGE_TRAIL_LIFETIME := 0.22
+const DODGE_SAMPLE_SPACING := 0.13
+const DODGE_SAMPLE_LIMIT := 20
 
 var trail := ImmediateMesh.new()
 var sparks := ImmediateMesh.new()
+var dodge_mesh := ImmediateMesh.new()
 var trail_instance: MeshInstance3D
 var spark_instance: MeshInstance3D
+var dodge_instance: MeshInstance3D
+var dodge_samples: Array[Vector4] = []
+var dodge_clock := 0.0
+var previous_dodge_position: Vector3
 var impact_time := 0.0
 var impact_color := Color.WHITE
 
 func _ready() -> void:
 	trail_instance = _instance(trail)
 	spark_instance = _instance(sparks)
+	dodge_instance = _instance(dodge_mesh)
+	previous_dodge_position = global_position
 
 func strike_trail(attack: Attack, progress: float, fade: float, variant: int) -> void:
 	if fade <= 0.0 or progress <= 0.0:
@@ -46,6 +56,55 @@ func strike_trail(attack: Attack, progress: float, fade: float, variant: int) ->
 
 func clear_trail() -> void:
 	trail_instance.hide()
+
+func update_dodge_trail(delta: float, dodging: bool) -> void:
+	dodge_clock += delta
+	var at := global_position
+	var travel := at - previous_dodge_position
+	if travel.length_squared() > 2.25:
+		clear_dodge_trail()
+	elif dodging and Vector2(travel.x, travel.z).length_squared() > 0.0001:
+		if dodge_samples.is_empty():
+			dodge_samples.append(Vector4(previous_dodge_position.x, previous_dodge_position.y, previous_dodge_position.z, dodge_clock))
+		if at.distance_to(_dodge_point(dodge_samples.back())) >= DODGE_SAMPLE_SPACING:
+			dodge_samples.append(Vector4(at.x, at.y, at.z, dodge_clock))
+		if dodge_samples.size() > DODGE_SAMPLE_LIMIT:
+			dodge_samples.pop_front()
+	previous_dodge_position = at
+	while not dodge_samples.is_empty() and dodge_clock - dodge_samples[0].w >= DODGE_TRAIL_LIFETIME:
+		dodge_samples.pop_front()
+	dodge_instance.visible = dodge_samples.size() >= 2
+	if dodge_instance.visible:
+		_draw_dodge_trail()
+
+func clear_dodge_trail() -> void:
+	dodge_samples.clear()
+	previous_dodge_position = global_position
+	dodge_instance.hide()
+
+func _draw_dodge_trail() -> void:
+	dodge_mesh.clear_surfaces()
+	var last := dodge_samples.size() - 1
+	for side: float in [-1.0, 1.0]:
+		dodge_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for index in range(dodge_samples.size()):
+			var sample := dodge_samples[index]
+			var incoming := _dodge_point(dodge_samples[maxi(0, index - 1)])
+			var outgoing := _dodge_point(dodge_samples[mini(last, index + 1)])
+			var tangent := outgoing - incoming
+			var normal := Vector3(-tangent.z, 0.0, tangent.x).normalized()
+			var fade := 1.0 - (dodge_clock - sample.w) / DODGE_TRAIL_LIFETIME
+			var strength := fade * lerpf(0.10, 1.0, float(index) / float(last))
+			var center := _dodge_point(sample) + Vector3.UP * 0.16 + normal * side * 0.30
+			var width := 0.18 * strength
+			dodge_mesh.surface_set_color(Color(Color("#36a6cc"), strength * 0.80))
+			dodge_mesh.surface_add_vertex(to_local(center + normal * side * width * 0.64))
+			dodge_mesh.surface_set_color(Color(Color("#a8edff"), strength * 0.46))
+			dodge_mesh.surface_add_vertex(to_local(center - normal * side * width))
+		dodge_mesh.surface_end()
+
+func _dodge_point(sample: Vector4) -> Vector3:
+	return Vector3(sample.x, sample.y, sample.z)
 
 func impact(kind: int) -> void:
 	match kind:
