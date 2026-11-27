@@ -11,3 +11,9 @@ A versão 4 replica perfis, configurações de lobby, pontuação e fases por me
 A versão 5 recebe intenções confiáveis de pegar, soltar e arremessar. Só o host resolve posse, colisões, destruição, dano e sorteio de eventos. Objetos e armadilhas são replicados em um canal separado dos jogadores. As transições de fase enviam o estado completo e usam uma revisão de rodada para descartar snapshots antigos.
 
 A versão 6 replica o identificador da arena no estado confiável do lobby. Cada peer monta a cena a partir do mesmo catálogo. O host usa os spawns, posições de objetos, zonas de perigo e limite de queda da arena escolhida.
+
+## Dois computadores na mesma rede
+
+Atualize os dois computadores para o mesmo commit. No host, clique em **Criar partida**. No cliente, digite o IPv4 exibido no lobby do host e a mesma porta UDP. Se houver vários endereços no lobby, escolha o do Wi-Fi ou Ethernet que conecta os dois computadores. No Windows, `ipconfig` mostra o IPv4 por adaptador. Use `127.0.0.1` somente para duas instâncias no mesmo computador.
+
+Se houver timeout, permita a entrada da porta UDP escolhida no firewall do host para a rede local. No Windows, use o perfil **Privado** para uma rede doméstica de confiança. Se o firewall estiver liberado e a conexão continuar falhando, verifique se algum computador está numa rede de convidados ou se o roteador está isolando os dispositivos.

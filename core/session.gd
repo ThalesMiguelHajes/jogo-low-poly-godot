@@ -102,6 +102,7 @@ func host(port: int) -> void:
 	network = peer
 	multiplayer.multiplayer_peer = network
 	local_id = 1
+	lobby.show_host_endpoint(port)
 	slots[1] = 0
 	equipment[1] = menu.selected_weapon()
 	_add_profile(1)
@@ -135,7 +136,7 @@ func _register(version: int, weapon_id: StringName) -> void:
 	if local_id != 1 or id <= 1 or slots.has(id):
 		return
 	if version != PROTOCOL_VERSION:
-		network.disconnect_peer(id)
+		_join_denied.rpc_id(id, "Versões diferentes. Atualize o jogo nos dois computadores.")
 		return
 	if flow.phase != Flow.Phase.LOBBY:
 		_join_denied.rpc_id(id, "A partida já começou. Tente novamente quando voltar ao lobby.")
@@ -350,7 +351,7 @@ func _in_match() -> bool:
 
 func _physics_process(delta: float) -> void:
 	if connect_deadline > 0 and Time.get_ticks_msec() >= connect_deadline:
-		_reset("Sem resposta do host. Verifique o IP, a porta UDP e se há vaga.")
+		_reset("Sem resposta do host. Use o IP mostrado no lobby do host e verifique a porta UDP e o firewall.")
 	if camera == null or not _in_match():
 		return
 	var local := players[local_id]

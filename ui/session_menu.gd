@@ -36,7 +36,7 @@ func _ready() -> void:
 	address = LineEdit.new()
 	address.text = "127.0.0.1"
 	address.placeholder_text = "IP do host"
-	address.tooltip_text = "IP do host"
+	address.tooltip_text = "Em outro computador, use o IP mostrado no lobby do host."
 	address.custom_minimum_size.x = 240.0
 	column.add_child(address)
 

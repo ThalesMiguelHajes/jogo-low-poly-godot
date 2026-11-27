@@ -18,12 +18,14 @@ func _run() -> void:
 	if args[0] == "host":
 		await _host(port)
 	else:
-		await _client(port)
+		await _client(port, OS.get_environment("STEEL_TEST_HOST_IP") if OS.has_environment("STEEL_TEST_HOST_IP") else "127.0.0.1")
 
 func _host(port: int) -> void:
 	session.menu.weapon_selection.select(1)
 	session.host(port)
 	if not _check(session.local_id == 1, "host could not bind"):
+		return
+	if not _check(str(port) in session.lobby.host_endpoint.text, "host UDP port shown"):
 		return
 	session._send_profile(true, "Host de teste")
 	print("HOST_READY")
@@ -62,12 +64,12 @@ func _host(port: int) -> void:
 	await create_timer(0.5).timeout
 	quit()
 
-func _client(port: int) -> void:
+func _client(port: int, host_ip: String) -> void:
 	session.join("invalid", port)
 	if not _check(session.network == null, "invalid IP accepted"):
 		return
 	session.menu.weapon_selection.select(2)
-	session.join("127.0.0.1", port)
+	session.join(host_ip, port)
 	if not await _until(func() -> bool: return session.players.size() == 2, "roster"):
 		return
 	session._send_profile(true, "Cliente de teste")
@@ -101,7 +103,7 @@ func _client(port: int) -> void:
 	if not _check(session.players.is_empty() and root.get_camera_3d() == session.preview, "client cleanup"):
 		return
 	await create_timer(0.3).timeout
-	session.join("127.0.0.1", port)
+	session.join(host_ip, port)
 	if not await _until(func() -> bool: return session.players.size() == 2, "roster after reconnect"):
 		return
 	if not await _until(func() -> bool: return session.local_id == 0 and session.menu.panel.visible, "host disconnect"):

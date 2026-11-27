@@ -16,6 +16,7 @@ var content: VBoxContainer
 var heading: Label
 var info: Label
 var roster: Label
+var host_endpoint: Label
 var nickname: LineEdit
 var ready_box: CheckButton
 var loadout: GridContainer
@@ -56,6 +57,10 @@ func _ready() -> void:
 	column.add_child(heading)
 	info = Label.new()
 	column.add_child(info)
+	host_endpoint = Label.new()
+	host_endpoint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	host_endpoint.hide()
+	column.add_child(host_endpoint)
 	roster = Label.new()
 	column.add_child(roster)
 	nickname = LineEdit.new()
@@ -131,10 +136,21 @@ func _resize_panel() -> void:
 	var available := maxf(64.0, get_viewport().get_visible_rect().size.y - 48.0)
 	panel.size.y = minf(available, content.get_combined_minimum_size().y + 32.0)
 
+func show_host_endpoint(port: int) -> void:
+	var addresses := PackedStringArray()
+	for address in IP.get_local_addresses():
+		if address.is_valid_ip_address() and not address.contains(":") \
+				and not address.begins_with("127.") and not address.begins_with("169.254.") \
+				and address != "0.0.0.0":
+			addresses.append(address)
+	var hosts := ", ".join(addresses) if not addresses.is_empty() else "Nenhum IPv4 de rede encontrado"
+	host_endpoint.text = "IP do host: %s\nPorta UDP: %d" % [hosts, port]
+
 func render(view: Dictionary, local_id: int) -> void:
 	var phase: int = view.phase
 	var in_lobby := phase == Flow.Phase.LOBBY
 	var host := local_id == 1
+	host_endpoint.visible = in_lobby and host
 	var last_man := int(view.mode) == Flow.Mode.LAST_MAN_STANDING
 	var mode_name := "Last Man Standing" if last_man else "Free for All"
 	var lines := PackedStringArray()
