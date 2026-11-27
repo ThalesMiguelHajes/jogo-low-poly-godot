@@ -7,11 +7,15 @@
 ## Fase 01
 
 - [x] Validar conexão ENet, spawn, movimento, mira e remoção.
-- [ ] Conferir câmeras e controles em duas janelas com mouse.
+- [x] Usuário confirmou que a primeira versão funcionou em seu teste local.
+
+## Fase 02
+
+- [x] Implementar vida, stamina e espada longa com combate autoritativo.
+- [x] Testar bloqueio direcional, esquiva, knockback, morte e respawn em headless.
+- [ ] Conferir feedback visual, controles e leitura do alcance em duas janelas.
 
 ## Próximas fases
-
-- [ ] 02. Vida, stamina e espada longa com combate autoritativo.
 - [ ] 03. Resources de armas, machado, lança e ações avançadas.
 - [ ] 04. Lobby, FFA e LMS com pontuação e HUD.
 - [ ] 05. Objetos, arremessos e níveis de caos.

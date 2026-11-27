@@ -6,3 +6,6 @@
 - Arena 3D de primitivas, câmera ortográfica local, WASD e mira por projeção do cursor.
 - Host e cliente ENet por IP com spawn, interpolação e tratamento de desconexões.
 - Teste automatizado de integração com dois processos Godot.
+- Espada longa com preparação, janela ativa e recuperação.
+- Vida, stamina, bloqueio direcional, quebra de guarda, esquiva, knockback e respawn.
+- HUD local e replicação autoritativa de combate.

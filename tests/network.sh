@@ -16,7 +16,8 @@ export XDG_DATA_HOME="${XDG_DATA_HOME:-$logs/data}"
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$logs/config}"
 mkdir -p "$XDG_CACHE_HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
 port="${STEEL_TEST_PORT:-17043}"
-timeout 25s godot --headless --path . --script tests/network.gd -- host "$port" > "$logs/host" 2>&1 &
+script="${1:-tests/network.gd}"
+timeout 25s godot --headless --path . --script "$script" -- host "$port" > "$logs/host" 2>&1 &
 host_pid=$!
 for (( attempt=0; attempt<100; attempt++ )); do
 	if grep -qx HOST_READY "$logs/host" || ! kill -0 "$host_pid" 2>/dev/null; then
@@ -27,7 +28,7 @@ done
 client_status=1
 if grep -qx HOST_READY "$logs/host"; then
 	client_status=0
-	timeout 25s godot --headless --path . --script tests/network.gd -- client "$port" > "$logs/client" 2>&1 || client_status=$?
+	timeout 25s godot --headless --path . --script "$script" -- client "$port" > "$logs/client" 2>&1 || client_status=$?
 fi
 host_status=0
 wait "$host_pid" || host_status=$?

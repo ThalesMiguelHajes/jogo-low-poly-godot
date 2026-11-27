@@ -1,5 +1,8 @@
 extends Node3D
 
+const Combat = preload("res://components/combat.gd")
+const CombatHUD = preload("res://ui/combat_hud.gd")
+const PROTOCOL_VERSION := 2
 const Arena = preload("res://maps/test_arena.gd")
 const Player = preload("res://entities/player.gd")
 const LocalView = preload("res://entities/local_view.gd")
@@ -15,6 +18,7 @@ var input_at: Dictionary[int, int] = {}
 var local_id := 0
 var network: ENetMultiplayerPeer
 var menu: SessionMenu
+var hud: CombatHUD
 var camera: LocalView
 var preview: Camera3D
 var connect_deadline := 0
@@ -29,6 +33,8 @@ func _ready() -> void:
 	preview.size = 22
 	add_child(preview)
 	preview.make_current()
+	hud = CombatHUD.new()
+	add_child(hud)
 	menu = SessionMenu.new()
 	add_child(menu)
 	menu.host_requested.connect(host)
@@ -71,12 +77,15 @@ func join(address: String, port: int) -> void:
 
 func _connected() -> void:
 	local_id = multiplayer.get_unique_id()
-	_register.rpc_id(1)
+	_register.rpc_id(1, PROTOCOL_VERSION)
 
 @rpc("any_peer", "call_remote", "reliable")
-func _register() -> void:
+func _register(version: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if local_id != 1 or id <= 1 or slots.has(id):
+		return
+	if version != PROTOCOL_VERSION:
+		network.disconnect_peer(id)
 		return
 	for slot in range(COLORS.size()):
 		if not slots.values().has(slot):
@@ -109,6 +118,7 @@ func _apply_roster(roster: Dictionary, positions: Dictionary) -> void:
 			continue
 		var body := Player.new()
 		body.tint = COLORS[roster[id]]
+		body.spawn_point = Arena.SPAWNS[roster[id]]
 		body.position = positions[id]
 		body.target_position = body.position
 		players[id] = body
@@ -125,51 +135,82 @@ func _physics_process(delta: float) -> void:
 		_reset("Sem resposta do host. Verifique o IP, a porta UDP e se há vaga.")
 	if camera == null:
 		return
-	var direction := Vector2.ZERO if menu.panel.visible else camera.movement()
 	var local := players[local_id]
-	var yaw := local.rotation.y if menu.panel.visible else camera.aim_yaw(local.rotation.y)
-	_send_local_input(direction, yaw)
+	var playing := not menu.panel.visible
+	var direction := camera.movement() if playing else Vector2.ZERO
+	var yaw := camera.aim_yaw(local.rotation.y) if playing else local.rotation.y
+	_send_local_input(direction, yaw, playing and Input.is_action_pressed("block"))
+	if playing:
+		if Input.is_action_just_pressed("dodge"):
+			_send_action(Combat.Action.DODGE)
+		elif Input.is_action_just_pressed("attack"):
+			_send_action(Combat.Action.ATTACK)
 	if local_id == 1:
 		var now := Time.get_ticks_msec()
 		for id in players:
 			if id != 1 and now - input_at.get(id, 0) > 350:
 				players[id].desired_move = Vector2.ZERO
+				players[id].desired_block = false
 			players[id].simulate(delta)
+		for body in players.values():
+			body.combat.strike()
 		snapshot_tick += 1
 		if snapshot_tick % 3 == 0 and slots.size() > 1:
 			var states := {}
 			for id in players:
-				states[id] = Vector4(players[id].position.x, players[id].position.y, players[id].position.z, players[id].rotation.y)
+				var body := players[id]
+				states[id] = [
+					body.position, body.rotation.y,
+					Vector4(body.combat.health, body.combat.stamina, body.combat.state, body.respawn_count),
+				]
 			_snapshot.rpc(states)
 	else:
 		for body in players.values():
 			body.interpolate(delta)
+	hud.update_values(local.combat.health, local.combat.rules.max_health,
+		local.combat.stamina, local.combat.rules.max_stamina, playing)
 
-func _send_local_input(direction: Vector2, yaw: float) -> void:
+func _send_action(action: Combat.Action) -> void:
 	if local_id == 1:
-		_apply_input(1, direction, yaw)
+		_queue_action(1, action)
 	else:
-		_input_intent.rpc_id(1, direction, yaw)
+		_combat_intent.rpc_id(1, action)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _combat_intent(action: int) -> void:
+	if local_id == 1:
+		_queue_action(multiplayer.get_remote_sender_id(), action)
+
+func _queue_action(id: int, action: int) -> void:
+	if players.has(id) and players[id].queued_action == Combat.Action.NONE:
+		if action == Combat.Action.ATTACK or action == Combat.Action.DODGE:
+			players[id].queued_action = action as Combat.Action
+
+func _send_local_input(direction: Vector2, yaw: float, blocking: bool) -> void:
+	if local_id == 1:
+		_apply_input(1, direction, yaw, blocking)
+	else:
+		_input_intent.rpc_id(1, direction, yaw, blocking)
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func _input_intent(direction: Vector2, yaw: float) -> void:
+func _input_intent(direction: Vector2, yaw: float, blocking: bool) -> void:
 	if local_id == 1:
-		_apply_input(multiplayer.get_remote_sender_id(), direction, yaw)
+		_apply_input(multiplayer.get_remote_sender_id(), direction, yaw, blocking)
 
-func _apply_input(id: int, direction: Vector2, yaw: float) -> void:
+func _apply_input(id: int, direction: Vector2, yaw: float, blocking: bool) -> void:
 	if not players.has(id) or not direction.is_finite() or not is_finite(yaw):
 		return
 	players[id].desired_move = direction.limit_length()
 	players[id].desired_yaw = wrapf(yaw, -PI, PI)
+	players[id].desired_block = blocking
 	input_at[id] = Time.get_ticks_msec()
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
 func _snapshot(states: Dictionary) -> void:
 	for id in states:
 		if players.has(id):
-			var state: Vector4 = states[id]
-			players[id].target_position = Vector3(state.x, state.y, state.z)
-			players[id].target_yaw = state.w
+			var state: Array = states[id]
+			players[id].apply_snapshot(state[0], state[1], state[2])
 
 func _unhandled_input(event: InputEvent) -> void:
 	if camera != null and event.is_action_pressed("pause"):
@@ -210,4 +251,5 @@ func _reset(message: String) -> void:
 	players.clear()
 	slots.clear()
 	input_at.clear()
+	hud.panel.hide()
 	menu.show_menu(message)

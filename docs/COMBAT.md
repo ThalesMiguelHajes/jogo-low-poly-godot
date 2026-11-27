@@ -1,3 +1,7 @@
-# Combate planejado
+# Combate
 
-Separe windup, janela ativa e recovery. Configure dano, stamina e knockback em Resources. O host valida acertos por overlap de hitbox e hurtbox e registra cada alvo atingido por golpe. A arena inicial valida movimento e mira antes do combate.
+O host executa a preparação, a janela ativa e a recuperação da espada longa. O primeiro quadro de preparação trava a direção do golpe. Na janela ativa, a Area3D da espada busca hurtboxes à frente e verifica a linha de visão contra a arena. Cada alvo pode ser atingido uma vez por golpe. A recuperação bloqueia novos ataques e esquivas até terminar.
+
+O bloqueio direcional reduz dano e consome stamina. Esgotar a stamina provoca quebra de guarda e atordoamento. A esquiva consome stamina, usa a direção de movimento ou mira e tem cooldown e invulnerabilidade parcial. O knockback usa o movimento com colisão do CharacterBody3D. Após morrer, o personagem reaparece no ponto do seu slot de entrada com vida e stamina cheias.
+
+Os valores ficam no Resource da espada longa. Ataques carregados, parry e habilidades especiais estão no escopo da fase 03.

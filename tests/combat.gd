@@ -1,0 +1,119 @@
+extends SceneTree
+
+const Session = preload("res://core/session.gd")
+const Combat = preload("res://components/combat.gd")
+const MAIN = preload("res://main.tscn")
+
+var session: Session
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	session = MAIN.instantiate()
+	root.add_child(session)
+	if args[0] == "host":
+		if _defense():
+			await _host(int(args[1]))
+	else:
+		await _client(int(args[1]))
+
+func _defense() -> bool:
+	var fighter := Combat.new()
+	root.add_child(fighter)
+	var rules := fighter.rules
+	var forward := Vector3.FORWARD
+	fighter.tick(0.016, true, Combat.Action.NONE, Vector3.ZERO, forward)
+	fighter.receive_hit(Vector3.BACK, rules.sword_damage, rules.knockback_speed)
+	var front_ok := is_equal_approx(fighter.health, rules.max_health - rules.sword_damage * rules.block_damage_scale)
+	front_ok = front_ok and is_equal_approx(fighter.stamina, rules.max_stamina - rules.block_cost)
+	fighter.receive_hit(forward, rules.sword_damage, rules.knockback_speed)
+	var rear_ok := fighter.state == Combat.State.KNOCKBACK and fighter.forced_velocity == forward * rules.knockback_speed
+	fighter.reset()
+	fighter.stamina = rules.block_cost * 0.5
+	fighter.tick(0.016, true, Combat.Action.NONE, Vector3.ZERO, forward)
+	fighter.receive_hit(Vector3.BACK, rules.sword_damage, rules.knockback_speed)
+	var break_ok := fighter.state == Combat.State.STUNNED and fighter.stamina == 0.0
+	fighter.reset()
+	fighter.tick(0.016, false, Combat.Action.DODGE, Vector3.RIGHT, forward)
+	var dodge_ok := fighter.forced_velocity == Vector3.RIGHT * rules.dodge_speed
+	fighter.receive_hit(forward, rules.sword_damage, rules.knockback_speed)
+	dodge_ok = dodge_ok and fighter.health == rules.max_health
+	dodge_ok = dodge_ok and fighter.stamina == rules.max_stamina - rules.dodge_cost
+	fighter.tick(rules.dodge_duration + 0.01, false, Combat.Action.DODGE, Vector3.RIGHT, forward)
+	dodge_ok = dodge_ok and fighter.state == Combat.State.IDLE
+	fighter.free()
+	return _check(front_ok and rear_ok and break_ok and dodge_ok, "directional defense, guard break, dodge cost and cooldown")
+
+func _host(port: int) -> void:
+	session.host(port)
+	if not _check(session.local_id == 1, "host UDP bind"):
+		return
+	print("HOST_READY")
+	if not await _until(func() -> bool: return session.players.size() == 2, "client spawn"):
+		return
+	session.menu.show_menu("Combat test", true)
+	var defender := session.players[1]
+	var attacker := session.players[session.players.keys()[1]]
+	defender.position = Vector3(0, 0, -1.35)
+	attacker.position = Vector3.ZERO
+	var rules := attacker.combat.rules
+	if not await _until(func() -> bool: return defender.combat.health < rules.max_health, "first remote hit"):
+		return
+	await create_timer(0.25).timeout
+	if not _check(is_equal_approx(defender.combat.health, rules.max_health - rules.sword_damage), "only one hit in active window"):
+		return
+	if not _check(defender.position.z < -1.7, "knockback displacement"):
+		return
+	defender.position = Vector3(0, 0, -1.35)
+	if not await _until(func() -> bool: return defender.combat.health < rules.max_health - rules.sword_damage, "second remote hit"):
+		return
+	await create_timer(0.25).timeout
+	defender.position = Vector3(0, 0, -1.35)
+	if not await _until(func() -> bool: return defender.combat.state == Combat.State.DEAD, "authoritative death"):
+		return
+	if not await _until(func() -> bool: return defender.respawn_count == 1, "authoritative respawn"):
+		return
+	if not _check(defender.position.distance_to(defender.spawn_point) < 0.1, "spawn point"):
+		return
+	await create_timer(0.6).timeout
+	print("HOST_PASS")
+	quit()
+
+func _client(port: int) -> void:
+	session.join("127.0.0.1", port)
+	if not await _until(func() -> bool: return session.players.size() == 2, "combat roster"):
+		return
+	var defender := session.players[1]
+	var attacker := session.players[session.local_id]
+	session.set_physics_process(false)
+	for swing in range(3):
+		for frame in range(8):
+			session._send_local_input(Vector2.ZERO, 0.0, false)
+			await physics_frame
+		session._send_action(Combat.Action.ATTACK)
+		if swing == 0:
+			if not await _until(func() -> bool: return attacker.combat.stamina < attacker.combat.rules.max_stamina, "replicated stamina cost"):
+				return
+		await create_timer(0.82).timeout
+	if not _check(defender.combat.state == Combat.State.DEAD and defender.combat.health == 0.0, "replicated death"):
+		return
+	if not await _until(func() -> bool: return defender.respawn_count == 1, "replicated respawn"):
+		return
+	if not _check(defender.combat.health == defender.combat.rules.max_health and defender.appearance.visible, "replicated restored health"):
+		return
+	print("CLIENT_PASS")
+	quit()
+
+func _until(condition: Callable, label: String) -> bool:
+	var deadline := Time.get_ticks_msec() + 5000
+	while not condition.call() and Time.get_ticks_msec() < deadline:
+		await physics_frame
+	return _check(condition.call(), label)
+
+func _check(result: bool, label: String) -> bool:
+	if not result:
+		push_error("Combat test failed: " + label)
+		quit(1)
+	return result
