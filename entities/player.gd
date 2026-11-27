@@ -9,10 +9,14 @@ const Prop = preload("res://interactables/arena_prop.gd")
 const PLAYER_LAYER := 2
 
 @export var speed: float = 5.5
-@export var acceleration: float = 29.0
-@export var deceleration: float = 35.0
+@export var acceleration := 43.0
+@export var deceleration := 52.0
+@export var turn_acceleration := 72.0
+@export_range(0.0, 1.0) var windup_movement_scale := 0.28
+@export_range(0.0, 1.0) var recovery_movement_scale := 0.82
 
 var desired_move := Vector2.ZERO
+var locally_controlled := false
 var desired_yaw := 0.0
 var target_position := Vector3.ZERO
 var target_yaw := 0.0
@@ -155,17 +159,31 @@ func simulate(delta: float, allow_respawn: bool = true, carrying: bool = false) 
 			if combat.current_attack.advance_speed > 0.0:
 				velocity.x = movement.x
 				velocity.z = movement.z
-		_:
-			if combat.state == Combat.State.WINDUP and is_equal_approx(combat.remaining, combat.current_attack.windup):
+		Combat.State.WINDUP:
+			if is_equal_approx(combat.remaining, combat.current_attack.windup):
 				rotation.y = desired_yaw
+			movement *= windup_movement_scale
+		Combat.State.RECOVERY:
+			var progress := 1.0 - combat.remaining / maxf(combat.current_attack.recovery, 0.001)
+			movement *= recovery_movement_scale * smoothstep(0.0, 1.0, progress)
+		_:
 			movement = Vector3.ZERO
 
-	var rate := deceleration if movement.is_zero_approx() else acceleration
-	velocity.x = move_toward(velocity.x, movement.x, rate * delta)
-	velocity.z = move_toward(velocity.z, movement.z, rate * delta)
+	var planar := Vector2(velocity.x, velocity.z)
+	var target := Vector2(movement.x, movement.z)
+	planar = _steer(planar, target, delta)
+	velocity.x = planar.x
+	velocity.z = planar.y
 	velocity.y -= 22.0 * delta
 	move_and_slide()
 	_update_visibility()
+
+func _steer(current: Vector2, target: Vector2, delta: float) -> Vector2:
+	if target.is_zero_approx():
+		return current.move_toward(Vector2.ZERO, deceleration * delta)
+	var turn := (1.0 - current.normalized().dot(target.normalized())) * 0.5
+	var rate := lerpf(acceleration, turn_acceleration, turn) if current.length_squared() > 0.04 else acceleration
+	return current.move_toward(target, rate * delta)
 
 func present_elimination() -> void:
 	collision_layer = 0
@@ -235,6 +253,7 @@ func _read_visual(data: Vector4) -> void:
 
 func _process(delta: float) -> void:
 	if remote_visual:
+		interpolate(delta)
 		visual_clock += delta if combat.state == Combat.State.CHARGING else -delta
 	else:
 		_read_visual(combat.visual_state())
@@ -245,6 +264,12 @@ func _process(delta: float) -> void:
 	pickup_time = maxf(0.0, pickup_time - delta)
 	throw_time = maxf(0.0, throw_time - delta)
 	effects.update_dodge_trail(delta, combat.state == Combat.State.DODGING)
+	var lean := Vector2.ZERO
+	if combat.state in [Combat.State.IDLE, Combat.State.BLOCKING, Combat.State.DODGING]:
+		lean = Vector2(motion.z, -motion.x).limit_length(speed) * 0.022
+	var tilt_weight := 1.0 - exp(-13.0 * delta)
+	knight.rotation.x = lerpf(knight.rotation.x, lean.x, tilt_weight)
+	knight.rotation.z = lerpf(knight.rotation.z, lean.y, tilt_weight)
 	var charge_glow := 0.0
 	if combat.state == Combat.State.CHARGING:
 		charge_glow = clampf(visual_clock / combat.rules.charge_threshold, 0.0, 1.0)
@@ -287,6 +312,7 @@ func _present_attack(attack: Attack) -> void:
 	_pose(attack.animation, pose)
 
 func _present_body(motion: Vector3) -> void:
+	var step_rate := clampf(Vector2(motion.x, motion.z).length() / speed, 0.65, 1.25)
 	match combat.state:
 		Combat.State.DEAD:
 			return
@@ -313,11 +339,11 @@ func _present_body(motion: Vector3) -> void:
 				else:
 					_play(&"Idle", 0.15, 1.0, true)
 			elif absf(motion.x) > absf(motion.z) * 1.18:
-				_play(&"Running_Strafe_Right" if motion.x > 0.0 else &"Running_Strafe_Left", 0.13, 1.0, true)
+				_play(&"Running_Strafe_Right" if motion.x > 0.0 else &"Running_Strafe_Left", 0.13, step_rate, true)
 			elif motion.z > 0.0:
-				_play(&"Walking_Backwards", 0.13, 1.3, true)
+				_play(&"Walking_Backwards", 0.13, step_rate * 1.25, true)
 			else:
-				_play(&"Running_A", 0.13, 1.0, true)
+				_play(&"Running_A", 0.13, step_rate, true)
 
 func _elapsed(duration: float) -> float:
 	return clampf(1.0 - visual_clock / maxf(duration, 0.001), 0.0, 1.0)
@@ -333,10 +359,10 @@ func _pose(clip: StringName, position_ratio: float) -> void:
 
 func _play(clip: StringName, blend: float, rate: float = 1.0, repeat: bool = false) -> void:
 	if sampled_pose or last_animation != clip or (repeat and not animator.is_playing()):
-		animator.speed_scale = 1.0
-		animator.play(clip, blend, rate)
+		animator.play(clip, blend)
 		last_animation = clip
 		sampled_pose = false
+	animator.speed_scale = rate
 
 func _update_visibility() -> void:
 	appearance.visible = combat.state != Combat.State.DEAD
@@ -344,7 +370,8 @@ func _update_visibility() -> void:
 	shield.visible = combat.state == Combat.State.BLOCKING and not is_instance_valid(carrying_prop)
 
 func interpolate(delta: float) -> void:
-	var weight := 1.0 - exp(-20.0 * delta)
+	var response := 31.0 if locally_controlled else 22.0
+	var weight := 1.0 - exp(-response * delta)
 	position = position.lerp(target_position, weight)
 	rotation.y = lerp_angle(rotation.y, target_yaw, weight)
 

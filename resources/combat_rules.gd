@@ -11,6 +11,7 @@ extends Resource
 @export var dodge_duration := 0.23
 @export var dodge_invulnerability := 0.15
 @export var dodge_cooldown := 0.65
+@export var dodge_buffer_time := 0.13
 @export var respawn_delay := 2.5
 @export var charge_threshold := 0.45
 @export var charge_limit := 1.15

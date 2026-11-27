@@ -19,6 +19,7 @@ var stamina: float
 var state := State.IDLE
 var remaining := 0.0
 var dodge_wait := 0.0
+var dodge_buffer := 0.0
 var special_wait := 0.0
 var parry_remaining := 0.0
 var charge_time := 0.0
@@ -64,6 +65,10 @@ func tick(delta: float, blocking: bool, action: Action, move: Vector3, forward: 
 		attack_held: bool = false, cancel_charge: bool = false) -> void:
 	push_credit_remaining = maxf(0.0, push_credit_remaining - delta)
 	dodge_wait = maxf(0.0, dodge_wait - delta)
+	dodge_buffer = maxf(0.0, dodge_buffer - delta)
+	if action == Action.DODGE and (state == State.RECOVERY or state in [State.IDLE, State.BLOCKING]) \
+			and remaining <= rules.dodge_buffer_time and dodge_wait <= rules.dodge_buffer_time:
+		dodge_buffer = rules.dodge_buffer_time
 	special_wait = maxf(0.0, special_wait - delta)
 	parry_remaining = maxf(0.0, parry_remaining - delta)
 	remaining = maxf(0.0, remaining - delta)
@@ -84,7 +89,8 @@ func tick(delta: float, blocking: bool, action: Action, move: Vector3, forward: 
 	if state != State.IDLE and state != State.BLOCKING:
 		return
 	stamina = minf(rules.max_stamina, stamina + rules.stamina_regen * delta * (0.35 if blocking else 1.0))
-	if action == Action.DODGE and dodge_wait == 0.0 and stamina >= rules.dodge_cost:
+	if (action == Action.DODGE or dodge_buffer > 0.0) and dodge_wait == 0.0 and stamina >= rules.dodge_cost:
+		dodge_buffer = 0.0
 		stamina -= rules.dodge_cost
 		dodge_wait = rules.dodge_cooldown
 		forced_velocity = (forward if move.is_zero_approx() else move.normalized()) * rules.dodge_speed
@@ -202,6 +208,7 @@ func reset() -> void:
 	health = rules.max_health
 	stamina = rules.max_stamina
 	dodge_wait = 0.0
+	dodge_buffer = 0.0
 	special_wait = 0.0
 	parry_remaining = 0.0
 	last_attacker = null

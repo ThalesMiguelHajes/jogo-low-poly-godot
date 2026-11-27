@@ -23,3 +23,5 @@ A versão 7 acrescenta preferência de equipe ao perfil e replica placar de equi
 A versão 8 envia os apertos e solturas de ataque e defesa como intenções confiáveis. O host encaminha esses inputs para combate ou interação conforme a posse do objeto. Os snapshots incluem variante e tempo da animação, feedback de impacto e o tipo de soltura do objeto.
 
 A versão 9 exige o mesmo balanceamento do machado em host e clientes, para que os rastros acompanhem o alcance usado pelo host.
+
+A versão 10 envia posições dos jogadores a 30 Hz e mantém a arena a 20 Hz. A apresentação dos jogadores no cliente interpola no quadro de renderização. A aceleração, recuperação e esquiva seguem simuladas pelo host.

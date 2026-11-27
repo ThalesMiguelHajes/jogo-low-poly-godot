@@ -23,3 +23,5 @@ Execute `bash tests/network.sh tests/modes.gd` para validar os cinco modos novos
 As suítes de combate e caos verificam rastro e impacto no cliente, o roteamento dos cliques com item na mão e o bloqueio após uma nova pressão com as mãos livres. Uma cena temporária em modo gráfico permitiu conferir o encaixe no rig e os rastros de espada, machado e lança.
 
 A suíte de rede verifica que a esquiva do host produz um rastro visível no cliente e que o efeito desaparece sozinho.
+
+A suíte de combate compara a aceleração e velocidade em diagonal e em linha reta, verifica a aceleração de reversão e testa pedidos de esquiva perto do fim da recuperação. A comparação da sensação dos controles entre host e cliente em partida continua manual.

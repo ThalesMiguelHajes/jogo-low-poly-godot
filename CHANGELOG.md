@@ -27,3 +27,5 @@
 - Machado com cortes laterais de maior alcance e giro radial que consome 60 de stamina.
 - Rastro de movimento na esquiva, visível para os outros jogadores.
 - O botão principal do lobby marca prontidão e se torna Iniciar partida para o host quando todos estão prontos.
+- Movimentação vetorial com arrancada, frenagem e reversão mais rápidas. A mobilidade retorna progressivamente após o golpe.
+- Buffer curto de esquiva e interpolação dos jogadores a cada quadro no cliente.

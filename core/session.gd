@@ -7,7 +7,7 @@ const Flow = preload("res://systems/match_flow.gd")
 const Lobby = preload("res://ui/lobby.gd")
 const Chaos = preload("res://systems/arena_chaos.gd")
 const Objectives = preload("res://systems/match_objectives.gd")
-const PROTOCOL_VERSION := 9
+const PROTOCOL_VERSION := 10
 const Arenas = preload("res://resources/arenas/catalog.gd")
 const Blockout = preload("res://maps/arena_blockout.gd")
 const Player = preload("res://entities/player.gd")
@@ -184,6 +184,7 @@ func _apply_roster(roster: Dictionary, positions: Dictionary, weapons: Dictionar
 		if players.has(id):
 			continue
 		var body := Player.new()
+		body.locally_controlled = id == local_id
 		body.tint = COLORS[roster[id]]
 		body.weapon = Catalog.find(weapons[id])
 		body.spawn_point = current_arena.spawn_points[roster[id]]
@@ -426,13 +427,13 @@ func _physics_process(delta: float) -> void:
 			body.combat.strike()
 		chaos.tick(delta, players)
 		snapshot_tick += 1
-		if snapshot_tick % 3 == 0 and slots.size() > 1:
-			_snapshot.rpc(world_revision, _snapshot_data())
-			_arena_snapshot.rpc(world_revision, chaos.snapshot())
+		if slots.size() > 1:
+			if snapshot_tick % 2 == 0:
+				_snapshot.rpc(world_revision, _snapshot_data())
+			if snapshot_tick % 3 == 0:
+				_arena_snapshot.rpc(world_revision, chaos.snapshot())
 		_update_match(delta)
 	else:
-		for body in players.values():
-			body.interpolate(delta)
 		chaos.interpolate(delta, players)
 	if local_id == 1:
 		_refresh_carried_props()
@@ -486,6 +487,7 @@ func _queue_action(id: int, action: int) -> void:
 		Combat.Action.CANCEL_ATTACK:
 			player.attack_held = false
 			player.cancel_charge = true
+			player.combat.dodge_buffer = 0.0
 			player.desired_block = false
 		Combat.Action.PRESS_GUARD:
 			if carrying:

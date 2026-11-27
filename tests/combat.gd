@@ -3,6 +3,7 @@ extends SceneTree
 const Flow = preload("res://systems/match_flow.gd")
 const Session = preload("res://core/session.gd")
 const Combat = preload("res://components/combat.gd")
+const Player = preload("res://entities/player.gd")
 const MAIN = preload("res://main.tscn")
 
 var session: Session
@@ -15,7 +16,7 @@ func _run() -> void:
 	session = MAIN.instantiate()
 	root.add_child(session)
 	if args[0] == "host":
-		if _defense() and _advanced_attacks() and await _axe_range_and_spin():
+		if _defense() and _advanced_attacks() and _movement_and_buffer() and await _axe_range_and_spin():
 			await _host(int(args[1]))
 	else:
 		await _client(int(args[1]))
@@ -89,6 +90,38 @@ func _advanced_attacks() -> bool:
 	fighter.free()
 	opponent.free()
 	return _check(quick and held and charged and parried and spin, "charged attack, parry and sword special")
+
+func _movement_and_buffer() -> bool:
+	var player := Player.new()
+	var delta := 1.0 / 60.0
+	var straight := Vector2.RIGHT * player.speed
+	var diagonal := Vector2(1.0, 1.0).normalized() * player.speed
+	var straight_step := player._steer(Vector2.ZERO, straight, delta)
+	var diagonal_step := player._steer(Vector2.ZERO, diagonal, delta)
+	var same_acceleration := is_equal_approx(straight_step.length(), diagonal_step.length())
+	for tick in range(9):
+		straight_step = player._steer(straight_step, straight, delta)
+		diagonal_step = player._steer(diagonal_step, diagonal, delta)
+	var same_speed := is_equal_approx(straight_step.length(), player.speed)
+	same_speed = same_speed and is_equal_approx(diagonal_step.length(), player.speed)
+	var reversed := player._steer(straight, -straight, delta)
+	var responsive := straight.x - reversed.x > player.acceleration * delta
+	player.free()
+
+	var fighter := Combat.new()
+	root.add_child(fighter)
+	fighter._enter(Combat.State.RECOVERY, 0.10)
+	fighter.tick(0.016, false, Combat.Action.DODGE, Vector3.RIGHT, Vector3.FORWARD)
+	var buffered := fighter.state == Combat.State.RECOVERY and fighter.dodge_buffer > 0.0
+	fighter.tick(0.09, false, Combat.Action.NONE, Vector3.RIGHT, Vector3.FORWARD)
+	buffered = buffered and fighter.state == Combat.State.DODGING and fighter.forced_velocity.x > 0.0
+	fighter.reset()
+	fighter._enter(Combat.State.RECOVERY, 0.23)
+	fighter.tick(0.016, false, Combat.Action.DODGE, Vector3.RIGHT, Vector3.FORWARD)
+	fighter.tick(0.23, false, Combat.Action.NONE, Vector3.ZERO, Vector3.FORWARD)
+	var expires := fighter.state == Combat.State.IDLE and fighter.stamina == fighter.rules.max_stamina
+	fighter.free()
+	return _check(same_acceleration and same_speed and responsive and buffered and expires, "planar steering and short dodge buffer")
 
 func _axe_range_and_spin() -> bool:
 	var fighter := Combat.new()
