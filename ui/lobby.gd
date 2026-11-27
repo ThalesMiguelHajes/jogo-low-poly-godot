@@ -22,7 +22,6 @@ var info: Label
 var roster: VBoxContainer
 var host_endpoint: Label
 var nickname: LineEdit
-var ready_box: CheckButton
 var loadout: GridContainer
 var weapon_choice: OptionButton
 var color_choice: OptionButton
@@ -49,6 +48,8 @@ var options_tab: Button
 var viewing_options := false
 var in_lobby := false
 var is_host := false
+var local_ready := false
+var can_start := false
 
 func _ready() -> void:
 	panel = HubStyle.canvas(self)
@@ -132,10 +133,6 @@ func _ready() -> void:
 	loadout.add_child(team_choice)
 	weapon_choice.item_selected.connect(func(_index: int) -> void: _send_profile())
 	color_choice.item_selected.connect(func(_index: int) -> void: _send_profile())
-	ready_box = CheckButton.new()
-	ready_box.text = "Estou pronto"
-	ready_box.toggled.connect(func(_value: bool) -> void: _send_profile())
-	column.add_child(ready_box)
 	settings = GridContainer.new()
 	settings.columns = 2
 	options_page.add_child(settings)
@@ -176,9 +173,9 @@ func _ready() -> void:
 	column.add_child(start_hint)
 	var footer := HBoxContainer.new()
 	column.add_child(footer)
-	advance_button = HubStyle.button("Iniciar partida", &"PrimaryButton")
+	advance_button = HubStyle.button("Estou pronto", &"PrimaryButton")
 	advance_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	advance_button.pressed.connect(func() -> void: advance_requested.emit())
+	advance_button.pressed.connect(_press_primary)
 	footer.add_child(advance_button)
 	var leave := HubStyle.button("Sair da sessão", &"QuietButton")
 	leave.pressed.connect(func() -> void: leave_requested.emit())
@@ -253,7 +250,7 @@ func render(view: Dictionary, local_id: int) -> void:
 		if entry.ready:
 			ready_count += 1
 	var valid_size: bool = view.players.size() == 2 if duel else view.players.size() >= 2
-	var can_start: bool = valid_size and ready_count == view.players.size()
+	can_start = valid_size and ready_count == view.players.size()
 	_render_roster(view, local_id)
 	_select_page(viewing_options)
 	tabs.visible = in_lobby and is_host
@@ -291,17 +288,17 @@ func render(view: Dictionary, local_id: int) -> void:
 			info.text += "\nEmpate" + (": " + ", ".join(winner_names) if not winner_names.is_empty() else "")
 	nickname.visible = in_lobby
 	loadout.visible = in_lobby
-	ready_box.visible = in_lobby
 	weapon_choice.disabled = view.mode == Flow.Mode.TAVERN_BRAWL
 	color_label.visible = not teams_mode
 	color_choice.visible = not teams_mode
 	team_label.visible = teams_mode
 	team_choice.visible = teams_mode
+	local_ready = false
 	if view.players.has(local_id):
 		var me: Dictionary = view.players[local_id]
 		if not nickname.has_focus():
 			nickname.text = me.nickname
-		ready_box.set_pressed_no_signal(me.ready)
+		local_ready = me.ready
 		weapon_choice.select(Catalog.ALL.find(Catalog.find(me.weapon_id)))
 		color_choice.select(me.color)
 		team_choice.select(me.team_preference + 1)
@@ -318,10 +315,15 @@ func render(view: Dictionary, local_id: int) -> void:
 	score_limit.editable = not rounds_mode
 	rounds.editable = rounds_mode
 	max_players.editable = not duel
-	advance_button.visible = is_host
-	var actions := ["Iniciar partida", "", "Próxima rodada", "Voltar ao lobby"]
-	advance_button.text = actions[phase]
-	advance_button.disabled = in_lobby and not can_start
+	advance_button.visible = in_lobby or is_host
+	advance_button.disabled = in_lobby and not view.players.has(local_id)
+	if in_lobby:
+		if is_host and can_start:
+			advance_button.text = "Iniciar partida"
+		else:
+			advance_button.text = "Cancelar prontidão" if local_ready else "Estou pronto"
+	else:
+		advance_button.text = "Próxima rodada" if phase == Flow.Phase.ROUND_RESULT else "Voltar ao lobby"
 	start_hint.visible = in_lobby
 	if duel and not valid_size:
 		start_hint.text = "Duel exige exatamente 2 jogadores."
@@ -389,9 +391,18 @@ func _setting_label(label_text: String) -> void:
 	label.text = label_text
 	settings.add_child(label)
 
+func _press_primary() -> void:
+	if is_host and (not in_lobby or can_start):
+		advance_requested.emit()
+	elif in_lobby:
+		_publish_profile(not local_ready)
+
 func _send_profile() -> void:
-	if nickname.visible and panel.visible:
-		ready_changed.emit(ready_box.button_pressed, nickname.text,
+	_publish_profile(local_ready)
+
+func _publish_profile(ready: bool) -> void:
+	if in_lobby and panel.visible:
+		ready_changed.emit(ready, nickname.text,
 			Catalog.ALL[weapon_choice.selected].id, color_choice.selected, team_choice.selected - 1)
 
 func _send_settings() -> void:

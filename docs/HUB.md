@@ -2,7 +2,7 @@
 
 **Criar** mostra as opções necessárias para abrir uma sala. **Entrar por IP** acrescenta o endereço do host. O lobby separa os jogadores e o equipamento das configurações do host. A arena é a própria cena 3D do jogo, com um cartão que informa nome e característica do mapa. Os botões de ação continuam visíveis enquanto a lista ou as configurações rolam.
 
-O quadro de jogadores identifica host, jogador local e prontidão em texto. O rodapé explica por que a sala aguarda. O IP e a porta UDP aparecem para o host, que pode compartilhar o endereço com os demais. As telas de resultado reutilizam o quadro com os pontos.
+O quadro de jogadores identifica host, jogador local e prontidão em texto. O rodapé explica por que a sala aguarda. O botão principal marca ou cancela a prontidão. Quando todos estão prontos e há jogadores suficientes, o mesmo botão do host passa a iniciar a partida. O IP e a porta UDP aparecem para o host, que pode compartilhar o endereço com os demais. As telas de resultado reutilizam o quadro com os pontos.
 
 A tipografia dos títulos usa Cinzel sob SIL Open Font License. A interface usa o tema do hub e as cenas e assets já presentes no projeto.
 

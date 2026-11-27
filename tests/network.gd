@@ -27,13 +27,25 @@ func _host(port: int) -> void:
 		return
 	if not _check(str(port) in session.lobby.host_endpoint.text, "host UDP port shown"):
 		return
-	session._send_profile(true, "Host de teste")
+	session.lobby.nickname.text = "Host de teste"
+	session.lobby.advance_button.pressed.emit()
+	if not _check(session.profiles[1].ready and session.lobby.advance_button.text == "Cancelar prontidão", "solo host can ready but cannot start"):
+		return
+	session.lobby.advance_button.pressed.emit()
+	if not _check(not session.profiles[1].ready, "host can cancel readiness"):
+		return
 	print("HOST_READY")
 	if not await _until(func() -> bool: return session.players.size() == 2, "client spawn"):
 		return
-	if not await _until(func() -> bool: return session.profiles.values().all(func(profile: Dictionary) -> bool: return profile.ready), "ready from client"):
+	var guest: int = session.players.keys()[1]
+	if not await _until(func() -> bool: return session.profiles[guest].ready, "ready from client"):
 		return
-	session._advance()
+	if not _check(session.lobby.advance_button.text == "Estou pronto", "guest readiness does not skip host readiness"):
+		return
+	session.lobby.advance_button.pressed.emit()
+	if not _check(session.flow.phase == Flow.Phase.LOBBY and session.lobby.advance_button.text == "Iniciar partida", "first host click arms the start button"):
+		return
+	session.lobby.advance_button.pressed.emit()
 	if not _check(session.flow.phase == Flow.Phase.PLAYING, "match started"):
 		return
 	var remote: int = session.players.keys()[1]
@@ -77,9 +89,12 @@ func _client(port: int, host_ip: String) -> void:
 		return
 	session.menu.weapon_selection.select(2)
 	session.join(host_ip, port)
-	if not await _until(func() -> bool: return session.players.size() == 2, "roster"):
+	if not await _until(func() -> bool: return session.players.size() == 2 and session.lobby.panel.visible, "roster and lobby"):
 		return
-	session._send_profile(true, "Cliente de teste")
+	if not _check(session.lobby.advance_button.visible and session.lobby.advance_button.text == "Estou pronto", "guest ready button is visible"):
+		return
+	session.lobby.nickname.text = "Cliente de teste"
+	session.lobby.advance_button.pressed.emit()
 	if not await _until(func() -> bool: return session._in_match(), "replicated match start"):
 		return
 	var player := session.players[session.local_id]
