@@ -24,6 +24,7 @@ var hitbox: Area3D
 var hurtbox: Area3D
 var hit_shape: CollisionShape3D
 var current_attack: Attack
+var last_attacker: SteelCombat
 var targets: Dictionary[int, bool] = {}
 
 func _ready() -> void:
@@ -157,6 +158,7 @@ func receive_hit(direction: Vector3, attack: Attack, attacker: SteelCombat = nul
 		_enter(State.KNOCKBACK, rules.knockback_duration)
 	health = maxf(0.0, health - damage)
 	if health == 0.0:
+		last_attacker = attacker
 		_enter(State.DEAD, rules.respawn_delay)
 
 func reset() -> void:
@@ -165,6 +167,7 @@ func reset() -> void:
 	dodge_wait = 0.0
 	special_wait = 0.0
 	parry_remaining = 0.0
+	last_attacker = null
 	targets.clear()
 	_enter(State.IDLE)
 

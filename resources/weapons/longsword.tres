@@ -1,7 +1,9 @@
-[gd_resource type="Resource" load_steps=6 format=3]
+[gd_resource type="Resource" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://resources/weapon_data.gd" id="1"]
 [ext_resource type="Script" path="res://resources/attack_data.gd" id="2"]
+
+[ext_resource type="PackedScene" path="res://assets/kaykit/adventurers/sword_2handed.gltf" id="3"]
 
 [sub_resource type="Resource" id="normal"]
 script = ExtResource("2")
@@ -45,6 +47,7 @@ script = ExtResource("1")
 id = &"longsword"
 display_name = "Espada longa"
 description = "Alcance e ritmo equilibrados."
+model = ExtResource("3")
 weapon_type = &"longsword"
 normal = SubResource("normal")
 charged = SubResource("charged")

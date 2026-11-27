@@ -3,7 +3,9 @@ extends Node3D
 const Combat = preload("res://components/combat.gd")
 const CombatHUD = preload("res://ui/combat_hud.gd")
 const Catalog = preload("res://resources/weapons/catalog.gd")
-const PROTOCOL_VERSION := 3
+const Flow = preload("res://systems/match_flow.gd")
+const Lobby = preload("res://ui/lobby.gd")
+const PROTOCOL_VERSION := 4
 const Arena = preload("res://maps/test_arena.gd")
 const Player = preload("res://entities/player.gd")
 const LocalView = preload("res://entities/local_view.gd")
@@ -12,6 +14,13 @@ const COLORS: Array[Color] = [
 	Color("#45a6ea"), Color("#e26348"), Color("#ffcc65"), Color("#62bd85"),
 	Color("#be8df0"), Color("#f087ae"), Color("#66d4cc"), Color("#e49354"),
 ]
+
+var flow := Flow.new()
+var match_view: Dictionary = {}
+var profiles: Dictionary[int, Dictionary] = {}
+var observed_dead: Dictionary[int, bool] = {}
+var match_sync := 0.0
+var lobby: Lobby
 
 var players: Dictionary[int, Player] = {}
 var slots: Dictionary[int, int] = {}
@@ -43,6 +52,12 @@ func _ready() -> void:
 	menu.host_requested.connect(host)
 	menu.join_requested.connect(join)
 	menu.leave_requested.connect(_leave)
+	lobby = Lobby.new()
+	add_child(lobby)
+	lobby.ready_changed.connect(_send_profile)
+	lobby.advance_requested.connect(_advance)
+	lobby.configure_requested.connect(_configure)
+	lobby.leave_requested.connect(_leave)
 	multiplayer.connected_to_server.connect(_connected)
 	multiplayer.connection_failed.connect(_connection_failed)
 	multiplayer.server_disconnected.connect(_server_disconnected)
@@ -61,7 +76,9 @@ func host(port: int) -> void:
 	local_id = 1
 	slots[1] = 0
 	equipment[1] = menu.selected_weapon()
+	_add_profile(1)
 	_apply_roster(slots, _positions(), equipment)
+	_publish_match()
 
 func join(address: String, port: int) -> void:
 	if network != null:
@@ -92,11 +109,19 @@ func _register(version: int, weapon_id: StringName) -> void:
 	if version != PROTOCOL_VERSION:
 		network.disconnect_peer(id)
 		return
+	if flow.phase != Flow.Phase.LOBBY:
+		_join_denied.rpc_id(id, "A partida já começou. Tente novamente quando voltar ao lobby.")
+		return
+	if profiles.size() >= flow.max_players:
+		_join_denied.rpc_id(id, "A sessão está cheia.")
+		return
 	for slot in range(COLORS.size()):
 		if not slots.values().has(slot):
 			slots[id] = slot
 			equipment[id] = Catalog.find(weapon_id).id
+			_add_profile(id)
 			_publish_roster()
+			_publish_match()
 			return
 
 func _publish_roster() -> void:
@@ -134,13 +159,150 @@ func _apply_roster(roster: Dictionary, positions: Dictionary, weapons: Dictionar
 		camera = LocalView.new()
 		add_child(camera)
 		camera.follow(players[local_id])
+		preview.make_current()
 		connect_deadline = 0
 		menu.panel.hide()
+
+@rpc("authority", "call_remote", "reliable")
+func _join_denied(message: String) -> void:
+	_reset.call_deferred(message)
+
+func _add_profile(id: int) -> void:
+	profiles[id] = {
+		"nickname": "Jogador %d" % (slots[id] + 1),
+		"weapon": Catalog.find(equipment[id]).display_name,
+		"weapon_id": equipment[id], "color": slots[id],
+		"ready": false,
+	}
+
+func _send_profile(ready: bool, nickname: String, weapon_id: StringName = &"", color: int = -1) -> void:
+	if local_id == 1:
+		_set_profile(1, ready, nickname, weapon_id, color)
+	elif local_id > 1:
+		_profile_intent.rpc_id(1, ready, nickname, weapon_id, color)
+
+@rpc("any_peer", "call_remote", "reliable")
+func _profile_intent(ready: bool, nickname: String, weapon_id: StringName, color: int) -> void:
+	if local_id == 1:
+		_set_profile(multiplayer.get_remote_sender_id(), ready, nickname, weapon_id, color)
+
+func _set_profile(id: int, ready: bool, nickname: String, weapon_id: StringName, color: int) -> void:
+	if flow.phase != Flow.Phase.LOBBY or not profiles.has(id):
+		return
+	nickname = nickname.left(20).replace("\n", " ").replace("\r", " ").replace("\t", " ").strip_edges()
+	profiles[id].nickname = nickname if not nickname.is_empty() else "Jogador %d" % (slots[id] + 1)
+	profiles[id].ready = ready
+	if not weapon_id.is_empty():
+		var selected := Catalog.find(weapon_id)
+		profiles[id].weapon_id = selected.id
+		profiles[id].weapon = selected.display_name
+		equipment[id] = selected.id
+	if color >= 0 and color < COLORS.size():
+		profiles[id].color = color
+	_publish_match()
+
+func _configure(mode: int, duration: int, score_limit: int, rounds: int, max_players: int = 8) -> void:
+	if local_id != 1 or flow.phase != Flow.Phase.LOBBY:
+		return
+	flow.mode = Flow.Mode.LAST_MAN_STANDING if mode == Flow.Mode.LAST_MAN_STANDING else Flow.Mode.FREE_FOR_ALL
+	flow.duration = clampi(duration, 60, 900)
+	flow.score_limit = clampi(score_limit, 1, 50)
+	flow.rounds = clampi(rounds, 1, 9)
+	flow.max_players = clampi(max_players, maxi(2, profiles.size()), COLORS.size())
+	_publish_match()
+
+func _advance() -> void:
+	if local_id != 1:
+		return
+	match flow.phase:
+		Flow.Phase.LOBBY:
+			if profiles.size() < 2:
+				return
+			for profile in profiles.values():
+				if not profile.ready:
+					return
+			flow.start(profiles.keys())
+			_reset_round_players()
+		Flow.Phase.ROUND_RESULT:
+			if profiles.size() < 2:
+				flow.finish()
+			else:
+				flow.begin_round()
+				_reset_round_players()
+		Flow.Phase.FINAL_RESULT:
+			flow.phase = Flow.Phase.LOBBY
+			for profile in profiles.values():
+				profile.ready = false
+		_:
+			return
+	_publish_match(true)
+
+func _reset_round_players() -> void:
+	observed_dead.clear()
+	for body in players.values():
+		body.reset_for_spawn()
+
+func _update_match(delta: float) -> void:
+	var changed := false
+	for id in players:
+		var body := players[id]
+		if body.combat.state != Combat.State.DEAD:
+			observed_dead.erase(id)
+		elif not observed_dead.has(id):
+			observed_dead[id] = true
+			body.present_elimination()
+			var scorer := 0
+			for candidate in players:
+				if players[candidate].combat == body.combat.last_attacker:
+					scorer = candidate
+					break
+			flow.record_death(id, scorer)
+			changed = true
+	var ended := flow.tick(delta)
+	match_sync += delta
+	if changed or ended or match_sync >= 1.0:
+		match_sync = 0.0
+		_publish_match(ended)
+
+func _publish_match(include_states: bool = false) -> void:
+	var view := {
+		"phase": flow.phase, "mode": flow.mode, "duration": flow.duration,
+		"score_limit": flow.score_limit, "max_players": flow.max_players, "rounds": flow.rounds, "round_number": flow.round_number,
+		"remaining": ceili(flow.remaining), "players": profiles.duplicate(true),
+		"scores": flow.scores.duplicate(), "winners": flow.winners.duplicate(),
+	}
+	if include_states:
+		view["states"] = _snapshot_data()
+	_receive_match(view)
+	for id in profiles:
+		if id != 1:
+			_receive_match.rpc_id(id, view)
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_match(view: Dictionary) -> void:
+	match_view = view
+	if local_id != 1 and view.has("states"):
+		_apply_states(view.states)
+	for id in players:
+		if view.players.has(id):
+			var profile: Dictionary = view.players[id]
+			players[id].equip(Catalog.find(profile.weapon_id), COLORS[profile.color])
+	var in_play := _in_match()
+	if in_play and camera != null:
+		camera.make_current()
+	else:
+		preview.make_current()
+		menu.panel.hide()
+		hud.panel.hide()
+	lobby.render(view, local_id)
+
+func _in_match() -> bool:
+	return match_view.get("phase", Flow.Phase.LOBBY) == Flow.Phase.PLAYING
 
 func _physics_process(delta: float) -> void:
 	if connect_deadline > 0 and Time.get_ticks_msec() >= connect_deadline:
 		_reset("Sem resposta do host. Verifique o IP, a porta UDP e se há vaga.")
-	if camera == null:
+	if camera == null or not _in_match():
 		return
 	var local := players[local_id]
 	var playing := not menu.panel.visible
@@ -164,24 +326,17 @@ func _physics_process(delta: float) -> void:
 				players[id].desired_block = false
 				if players[id].attack_held:
 					_queue_action(id, Combat.Action.CANCEL_ATTACK)
-			players[id].simulate(delta)
+			players[id].simulate(delta, flow.mode == Flow.Mode.FREE_FOR_ALL)
 		for body in players.values():
 			body.combat.strike()
 		snapshot_tick += 1
 		if snapshot_tick % 3 == 0 and slots.size() > 1:
-			var states := {}
-			for id in players:
-				var body := players[id]
-				states[id] = [
-					body.position, body.rotation.y,
-					Vector4(body.combat.health, body.combat.stamina, body.combat.state, body.respawn_count),
-					body.combat.special_wait, body.spinning,
-				]
-			_snapshot.rpc(states)
+			_snapshot.rpc(_snapshot_data())
+		_update_match(delta)
 	else:
 		for body in players.values():
 			body.interpolate(delta)
-	hud.update_values(local.combat, playing)
+	hud.update_values(local.combat, match_view, playing and _in_match(), Input.is_action_pressed("scoreboard"))
 
 func _send_action(action: Combat.Action) -> void:
 	if local_id == 1:
@@ -195,7 +350,7 @@ func _combat_intent(action: int) -> void:
 		_queue_action(multiplayer.get_remote_sender_id(), action)
 
 func _queue_action(id: int, action: int) -> void:
-	if not players.has(id):
+	if not _in_match() or not players.has(id):
 		return
 	var player := players[id]
 	match action:
@@ -225,22 +380,37 @@ func _input_intent(direction: Vector2, yaw: float, blocking: bool) -> void:
 		_apply_input(multiplayer.get_remote_sender_id(), direction, yaw, blocking)
 
 func _apply_input(id: int, direction: Vector2, yaw: float, blocking: bool) -> void:
-	if not players.has(id) or not direction.is_finite() or not is_finite(yaw):
+	if not _in_match() or not players.has(id) or not direction.is_finite() or not is_finite(yaw):
 		return
 	players[id].desired_move = direction.limit_length()
 	players[id].desired_yaw = wrapf(yaw, -PI, PI)
 	players[id].desired_block = blocking
 	input_at[id] = Time.get_ticks_msec()
 
+func _snapshot_data() -> Dictionary:
+	var states := {}
+	for id in players:
+		var body := players[id]
+		states[id] = [
+			body.position, body.rotation.y,
+			Vector4(body.combat.health, body.combat.stamina, body.combat.state, body.respawn_count),
+			body.combat.special_wait, body.spinning,
+		]
+	return states
+
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
 func _snapshot(states: Dictionary) -> void:
+	if _in_match():
+		_apply_states(states)
+
+func _apply_states(states: Dictionary) -> void:
 	for id in states:
 		if players.has(id):
 			var state: Array = states[id]
 			players[id].apply_snapshot(state[0], state[1], state[2], state[3], state[4])
 
 func _unhandled_input(event: InputEvent) -> void:
-	if camera != null and event.is_action_pressed("pause"):
+	if camera != null and _in_match() and event.is_action_pressed("pause"):
 		if menu.panel.visible:
 			menu.panel.hide()
 		else:
@@ -252,7 +422,11 @@ func _peer_left(id: int) -> void:
 	if local_id == 1 and slots.erase(id):
 		input_at.erase(id)
 		equipment.erase(id)
+		profiles.erase(id)
+		observed_dead.erase(id)
+		flow.remove(id)
 		_publish_roster()
+		_publish_match()
 
 func _leave() -> void:
 	_reset("Sessão encerrada.")
@@ -281,5 +455,11 @@ func _reset(message: String) -> void:
 	slots.clear()
 	equipment.clear()
 	input_at.clear()
+	profiles.clear()
+	observed_dead.clear()
+	match_view.clear()
+	flow = Flow.new()
+	match_sync = 0.0
+	lobby.panel.hide()
 	hud.panel.hide()
 	menu.show_menu(message)

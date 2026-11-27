@@ -7,3 +7,7 @@ O teste automatizado cobre entrada com IP inválido, spawn inicial, câmera loca
 Execute `bash tests/network.sh tests/combat.gd` para o teste de combate. Ele verifica bloqueio frontal e traseiro, quebra de guarda, custo e cooldown da esquiva, ataque enviado pelo cliente, dano único por golpe, knockback, stamina replicada, morte e respawn com vida restaurada.
 
 A suíte de rede também verifica a seleção replicada de armas diferentes, o cooldown e o avanço da lança. A suíte de combate diferencia clique curto de golpe carregado e verifica parry, quebra de guarda pelo machado e cooldown do giro. Alcance percebido e feedback visual requerem teste em duas janelas.
+
+Execute `bash tests/network.sh tests/match.gd` para validar prontidão, seleção de arma e cor no lobby, placar de FFA, rodadas de LMS e replicação das telas de resultado. O teste usa uma eliminação controlada para verificar o fluxo de partida. A suíte de combate continua exercitando golpes enviados pelo cliente.
+
+A aparência dos modelos e o encaixe das armas na câmera top-down precisam de conferência em duas janelas.

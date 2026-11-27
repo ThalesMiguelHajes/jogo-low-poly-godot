@@ -2,6 +2,7 @@ extends CharacterBody3D
 
 const Combat = preload("res://components/combat.gd")
 const Catalog = preload("res://resources/weapons/catalog.gd")
+const KNIGHT = preload("res://assets/kaykit/adventurers/Knight.glb")
 const PLAYER_LAYER := 2
 
 @export var speed: float = 5.5
@@ -13,6 +14,7 @@ var desired_yaw := 0.0
 var target_position := Vector3.ZERO
 var target_yaw := 0.0
 var tint := Color.WHITE
+var marker_material: StandardMaterial3D
 var spawn_point := Vector3.ZERO
 var desired_block := false
 var weapon: Catalog.Weapon = Catalog.ALL[0]
@@ -26,6 +28,9 @@ var weapon_socket: Node3D
 var shield: MeshInstance3D
 var spinning := false
 var spin_progress := 0.0
+var animator: AnimationPlayer
+var knight: Node3D
+var last_visual_position := Vector3.ZERO
 
 func _ready() -> void:
 	collision_layer = PLAYER_LAYER
@@ -42,22 +47,56 @@ func _ready() -> void:
 	collider.shape = capsule
 	collider.position.y = 0.775
 	add_child(collider)
-	_box(Vector3(0, 0.68, 0), Vector3(0.75, 0.8, 0.6), tint)
-	_box(Vector3(0, 1.28, 0), Vector3(0.49, 0.45, 0.48), Color("#d6ba8f"))
-	_box(Vector3(0, 1.28, -0.27), Vector3(0.33, 0.12, 0.1), Color("#2c3037"))
+	knight = KNIGHT.instantiate() as Node3D
+	knight.rotation.y = PI
+	knight.scale = Vector3.ONE * 0.85
+	appearance.add_child(knight)
+	for mesh in knight.find_children("*", "MeshInstance3D", true, false):
+		if "sword" in mesh.name.to_lower() or "shield" in mesh.name.to_lower():
+			(mesh as MeshInstance3D).hide()
+	animator = knight.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	last_visual_position = position
+	var ring := MeshInstance3D.new()
+	var marker := TorusMesh.new()
+	marker.inner_radius = 0.44
+	marker.outer_radius = 0.53
+	ring.mesh = marker
+	ring.position.y = 0.038
+	marker_material = StandardMaterial3D.new()
+	marker_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	marker_material.albedo_color = tint
+	ring.material_override = marker_material
+	appearance.add_child(ring)
 	weapon_socket = Node3D.new()
 	weapon_socket.position = Vector3(0.38, 0.7, -0.12)
 	appearance.add_child(weapon_socket)
+	_show_weapon()
+	shield = _box(Vector3(-0.25, 0.79, -0.49), Vector3(0.49, 0.62, 0.12), Color("#ad8655"))
+	shield.hide()
+
+func equip(selected: Catalog.Weapon, color: Color) -> void:
+	if color != tint:
+		tint = color
+		marker_material.albedo_color = color
+	if weapon != selected:
+		weapon = selected
+		combat.weapon = selected
+		_show_weapon()
+
+func _show_weapon() -> void:
+	for attachment in weapon_socket.get_children():
+		attachment.queue_free()
 	if weapon.model != null:
-		weapon_socket.add_child(weapon.model.instantiate())
+		var model := weapon.model.instantiate() as Node3D
+		model.rotation.x = -PI * 0.5
+		model.scale = Vector3.ONE * 0.60
+		weapon_socket.add_child(model)
 	else:
 		_box(Vector3(0, 0, -weapon.grip_size.z * 0.33), weapon.grip_size, Color("#835536"), weapon_socket)
 		_box(Vector3(0, 0, -weapon.grip_size.z * 0.65 - weapon.blade_size.z * 0.45),
 			weapon.blade_size, Color("#b9c4cf"), weapon_socket)
-	shield = _box(Vector3(-0.25, 0.79, -0.49), Vector3(0.49, 0.62, 0.12), Color("#ad8655"))
-	shield.hide()
 
-func simulate(delta: float) -> void:
+func simulate(delta: float, allow_respawn: bool = true) -> void:
 	var move := Vector3(desired_move.x, 0.0, desired_move.y)
 	var forward := Vector3.FORWARD.rotated(Vector3.UP, desired_yaw)
 	combat.tick(delta, desired_block, queued_action, move, forward, attack_held, cancel_charge)
@@ -67,11 +106,8 @@ func simulate(delta: float) -> void:
 	if combat.state == Combat.State.DEAD:
 		collision_layer = 0
 		velocity = Vector3.ZERO
-		if combat.remaining == 0.0:
-			position = spawn_point
-			respawn_count += 1
-			combat.reset()
-			collision_layer = PLAYER_LAYER
+		if allow_respawn and combat.remaining == 0.0:
+			reset_for_spawn()
 		_update_appearance()
 		return
 
@@ -105,6 +141,23 @@ func simulate(delta: float) -> void:
 	move_and_slide()
 	_update_appearance(combat.state == Combat.State.ACTIVE and combat.current_attack.radial)
 
+func present_elimination() -> void:
+	collision_layer = 0
+	_update_appearance()
+
+func reset_for_spawn() -> void:
+	position = spawn_point
+	velocity = Vector3.ZERO
+	desired_move = Vector2.ZERO
+	desired_block = false
+	attack_held = false
+	cancel_charge = false
+	queued_action = Combat.Action.NONE
+	respawn_count += 1
+	combat.reset()
+	collision_layer = PLAYER_LAYER
+	_update_appearance()
+
 func apply_snapshot(at: Vector3, yaw: float, stats: Vector4, special_wait: float, spin: bool) -> void:
 	target_position = at
 	target_yaw = yaw
@@ -119,6 +172,21 @@ func apply_snapshot(at: Vector3, yaw: float, stats: Vector4, special_wait: float
 	_update_appearance(spin)
 
 func _process(delta: float) -> void:
+	var moved := position.distance_squared_to(last_visual_position) > 0.00009
+	last_visual_position = position
+	var clip := "Running_A" if moved else "Idle"
+	match combat.state:
+		Combat.State.CHARGING, Combat.State.WINDUP: clip = "2H_Melee_Idle"
+		Combat.State.ACTIVE, Combat.State.RECOVERY: clip = "2H_Melee_Attack_Slice"
+		Combat.State.BLOCKING: clip = "Blocking"
+		Combat.State.DODGING: clip = "Dodge_Forward"
+		Combat.State.STUNNED, Combat.State.KNOCKBACK: clip = "Hit_A"
+	if spinning:
+		clip = "2H_Melee_Attack_Spin"
+	if animator.assigned_animation != clip:
+		animator.play(clip, 0.08)
+	elif moved and clip == "Running_A" and not animator.is_playing():
+		animator.play(clip)
 	if spinning:
 		spin_progress = minf(1.0, spin_progress + delta / weapon.special.active)
 		appearance.rotation.y = -TAU * spin_progress

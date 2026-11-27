@@ -11,3 +11,6 @@
 - HUD local e replicação autoritativa de combate.
 - Seleção sincronizada de espada longa, machado de guerra e lança.
 - Ataques carregados, parry e habilidades especiais com cooldown por arma.
+- Lobby com apelido, cor, arma, prontidão e configurações do host.
+- Partidas Free for All e Last Man Standing, com cronômetro, placar e resultados.
+- Cavaleiro animado, espada, machado e objetos de cenário KayKit sob CC0.

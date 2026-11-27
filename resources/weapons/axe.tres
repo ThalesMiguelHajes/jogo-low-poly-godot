@@ -1,7 +1,9 @@
-[gd_resource type="Resource" load_steps=6 format=3]
+[gd_resource type="Resource" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://resources/weapon_data.gd" id="1"]
 [ext_resource type="Script" path="res://resources/attack_data.gd" id="2"]
+
+[ext_resource type="PackedScene" path="res://assets/kaykit/adventurers/axe_2handed.gltf" id="3"]
 
 [sub_resource type="Resource" id="normal"]
 script = ExtResource("2")
@@ -44,6 +46,7 @@ script = ExtResource("1")
 id = &"axe"
 display_name = "Machado de guerra"
 description = "Golpes lentos e forte pressão contra a guarda."
+model = ExtResource("3")
 weapon_type = &"axe"
 normal = SubResource("normal")
 charged = SubResource("charged")

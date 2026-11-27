@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Flow = preload("res://systems/match_flow.gd")
 const Session = preload("res://core/session.gd")
 const Combat = preload("res://components/combat.gd")
 const MAIN = preload("res://main.tscn")
@@ -100,11 +101,18 @@ func _host(port: int) -> void:
 	session.host(port)
 	if not _check(session.local_id == 1, "host UDP bind"):
 		return
+	session._send_profile(true, "Host de teste")
 	print("HOST_READY")
 	if not await _until(func() -> bool: return session.players.size() == 2, "client spawn"):
 		return
+	if not await _until(func() -> bool: return session.profiles.values().all(func(profile: Dictionary) -> bool: return profile.ready), "ready from client"):
+		return
+	session._advance()
+	if not _check(session.flow.phase == Flow.Phase.PLAYING, "match started"):
+		return
 	session.menu.show_menu("Combat test", true)
 	var defender := session.players[1]
+	var initial_spawns := defender.respawn_count
 	var attacker := session.players[session.players.keys()[1]]
 	defender.position = Vector3(0, 0, -1.35)
 	attacker.position = Vector3.ZERO
@@ -123,7 +131,7 @@ func _host(port: int) -> void:
 	defender.position = Vector3(0, 0, -1.35)
 	if not await _until(func() -> bool: return defender.combat.state == Combat.State.DEAD, "authoritative death"):
 		return
-	if not await _until(func() -> bool: return defender.respawn_count == 1, "authoritative respawn"):
+	if not await _until(func() -> bool: return defender.respawn_count > initial_spawns, "authoritative respawn"):
 		return
 	if not _check(defender.position.distance_to(defender.spawn_point) < 0.1, "spawn point"):
 		return
@@ -135,7 +143,13 @@ func _client(port: int) -> void:
 	session.join("127.0.0.1", port)
 	if not await _until(func() -> bool: return session.players.size() == 2, "combat roster"):
 		return
+	session._send_profile(true, "Cliente de teste")
+	if not await _until(func() -> bool: return session._in_match(), "replicated match start"):
+		return
 	var defender := session.players[1]
+	if not await _until(func() -> bool: return defender.respawn_count > 0, "initial round positions"):
+		return
+	var initial_spawns := defender.respawn_count
 	var attacker := session.players[session.local_id]
 	session.set_physics_process(false)
 	for swing in range(3):
@@ -150,7 +164,7 @@ func _client(port: int) -> void:
 		await create_timer(0.82).timeout
 	if not _check(defender.combat.state == Combat.State.DEAD and defender.combat.health == 0.0, "replicated death"):
 		return
-	if not await _until(func() -> bool: return defender.respawn_count == 1, "replicated respawn"):
+	if not await _until(func() -> bool: return defender.respawn_count > initial_spawns, "replicated respawn"):
 		return
 	if not _check(defender.combat.health == defender.combat.rules.max_health and defender.appearance.visible, "replicated restored health"):
 		return

@@ -22,10 +22,17 @@
 - [x] Validar combate e seleção replicada em headless.
 - [ ] Conferir alcance, ritmo e feedback dos três especiais em duas janelas.
 
+## Fase 04
+
+- [x] Integrar modelos e animações KayKit no pátio.
+- [x] Implementar lobby, prontidão, perfis e configurações do host.
+- [x] Implementar FFA, LMS, placar, HUD e telas de resultado.
+- [x] Validar o ciclo de partida com duas instâncias headless.
+- [ ] Conferir escala dos modelos, animações e legibilidade do placar em duas janelas.
+
 ## Próximas fases
 
 - [ ] Adicionar espada e escudo, martelo, adagas e arco após validar o combate com as três armas iniciais.
-- [ ] 04. Lobby, FFA e LMS com pontuação e HUD.
 - [ ] 05. Objetos, arremessos e níveis de caos.
 - [ ] 06. Blockout dos cinco mapas e testes de desempenho.
 - [ ] 07. Modos adicionais.

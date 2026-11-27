@@ -5,6 +5,9 @@ var stamina: ProgressBar
 var status: Label
 var panel: PanelContainer
 var special: Label
+var objective: Label
+var scoreboard: Label
+const Flow = preload("res://systems/match_flow.gd")
 
 func _ready() -> void:
 	panel = PanelContainer.new()
@@ -22,15 +25,33 @@ func _ready() -> void:
 	column.add_child(status)
 	special = Label.new()
 	column.add_child(special)
+	objective = Label.new()
+	column.add_child(objective)
+	scoreboard = Label.new()
+	column.add_child(scoreboard)
 	panel.hide()
 
-func update_values(combat: SteelCombat, active: bool) -> void:
+func update_values(combat: SteelCombat, view: Dictionary, active: bool, show_scores: bool) -> void:
 	panel.visible = active
 	health.max_value = combat.rules.max_health
 	stamina.max_value = combat.rules.max_stamina
 	health.value = combat.health
 	stamina.value = combat.stamina
-	status.text = combat.weapon.display_name if combat.health > 0 else "Aguardando respawn"
+	var last_man: bool = view.mode == Flow.Mode.LAST_MAN_STANDING
+	if combat.health > 0:
+		status.text = combat.weapon.display_name
+	else:
+		status.text = "Eliminado nesta rodada" if last_man else "Aguardando respawn"
+	var seconds: int = view.remaining
+	var goal := "Rodada %d/%d · Sobreviva" % [view.round_number, view.rounds] if last_man \
+		else "Primeiro a %d eliminações" % view.score_limit
+	objective.text = "%02d:%02d · %s" % [int(seconds / 60.0), seconds % 60, goal]
+	scoreboard.visible = show_scores
+	if show_scores:
+		var lines := PackedStringArray()
+		for id: int in view.players:
+			lines.append("%s · %d" % [view.players[id].nickname, view.scores.get(id, 0)])
+		scoreboard.text = "\n".join(lines)
 	special.visible = combat.health > 0
 	var cooldown := " (%.1f s)" % combat.special_wait if combat.special_wait > 0.0 else ""
 	special.text = "Q · " + combat.weapon.special_name + cooldown

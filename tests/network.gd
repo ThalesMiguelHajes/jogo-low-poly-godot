@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Combat = preload("res://components/combat.gd")
+const Flow = preload("res://systems/match_flow.gd")
 const Session = preload("res://core/session.gd")
 const MAIN = preload("res://main.tscn")
 
@@ -24,8 +25,14 @@ func _host(port: int) -> void:
 	session.host(port)
 	if not _check(session.local_id == 1, "host could not bind"):
 		return
+	session._send_profile(true, "Host de teste")
 	print("HOST_READY")
 	if not await _until(func() -> bool: return session.players.size() == 2, "client spawn"):
+		return
+	if not await _until(func() -> bool: return session.profiles.values().all(func(profile: Dictionary) -> bool: return profile.ready), "ready from client"):
+		return
+	session._advance()
+	if not _check(session.flow.phase == Flow.Phase.PLAYING, "match started"):
 		return
 	var remote: int = session.players.keys()[1]
 	if not _check(session.players[1].weapon.id == &"axe" and session.players[remote].weapon.id == &"spear", "authority equipment selection"):
@@ -42,6 +49,9 @@ func _host(port: int) -> void:
 		return
 	if not await _until(func() -> bool: return session.players.size() == 1, "client despawn"):
 		return
+	if not await _until(func() -> bool: return session.flow.phase == Flow.Phase.FINAL_RESULT, "match ends after disconnect"):
+		return
+	session._advance()
 	if not await _until(func() -> bool: return session.players.size() == 2, "client reconnect"):
 		return
 	await create_timer(0.5).timeout
@@ -59,6 +69,9 @@ func _client(port: int) -> void:
 	session.menu.weapon_selection.select(2)
 	session.join("127.0.0.1", port)
 	if not await _until(func() -> bool: return session.players.size() == 2, "roster"):
+		return
+	session._send_profile(true, "Cliente de teste")
+	if not await _until(func() -> bool: return session._in_match(), "replicated match start"):
 		return
 	var player := session.players[session.local_id]
 	if not _check(player.weapon.id == &"spear" and session.players[1].weapon.id == &"axe", "replicated equipment"):
