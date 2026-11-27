@@ -15,3 +15,5 @@ A aparência dos modelos e o encaixe das armas na câmera top-down precisam de c
 Execute `bash tests/network.sh tests/chaos.gd` para validar configuração de caos, posse exclusiva, soltura, novo pickup, impacto de corpo rígido, dano, knockback e barril quebrado. O teste também verifica aviso de armadilha, dano único durante a ativação e replicação no cliente. A conferência visual de arremessos e indicativos de perigo permanece manual.
 
 Execute `bash tests/network.sh tests/arenas.gd` para validar piso e espaço livre nos spawns, piso nas posições de objetos e eventos, chamas em cadeia, alavanca, troca de arena entre os peers, eliminação por queda e respawn na arena correta. A amostra headless mede o trecho de script que atualiza oito personagens e oito objetos por arena. FPS, GPU e legibilidade visual exigem uma sessão gráfica.
+
+A conferência gráfica do hub usou duas janelas a 1152 × 720. O fluxo passou por criação, aba de configuração, entrada por IP, prontidão dos dois jogadores e início da partida pelo host.

@@ -19,3 +19,4 @@
 - Quatro níveis de caos e opção de desligar eventos no lobby.
 - Cinco arenas blockout com escolha e prévia replicadas no lobby.
 - Alavanca de espinhos no Castelo, incêndios em cadeia no Vilarejo e quedas na Forja.
+- Hub com telas de criação e entrada por IP, lobby dividido entre jogadores e configuração, prévia de arena e feedback de prontidão.

@@ -49,10 +49,11 @@ func _ready() -> void:
 	add_child(chaos)
 	_set_arena(Arenas.ALL[0])
 	preview = Camera3D.new()
-	preview.position = Vector3(0, 16, 10)
-	preview.rotation_degrees.x = -58.0
+	preview.position = Vector3(0, 16, 12.6)
+	preview.rotation_degrees.x = -52.0
 	preview.projection = Camera3D.PROJECTION_ORTHOGONAL
-	preview.size = 22
+	preview.size = 24
+	preview.h_offset = -5.2
 	add_child(preview)
 	preview.make_current()
 	hud = CombatHUD.new()
@@ -505,7 +506,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			menu.panel.hide()
 		else:
 			_send_action(Combat.Action.CANCEL_ATTACK)
-			menu.show_menu("Partida em andamento", true)
+			menu.show_pause()
 		get_viewport().set_input_as_handled()
 
 func _peer_left(id: int) -> void:
