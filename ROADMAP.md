@@ -37,10 +37,16 @@
 - [x] Validar posse, soltura, impacto físico e aviso de armadilha em duas instâncias headless.
 - [ ] Conferir arremessos e avisos de armadilha em duas janelas.
 
+## Fase 06
+
+- [x] Criar os cinco blockouts e configurar pontos de spawn, objetos e eventos em ArenaData.
+- [x] Replicar a escolha de mapa e trocar a prévia no lobby.
+- [x] Validar os pontos de spawn e medir a simulação headless de oito jogadores por arena.
+- [ ] Conferir rotas, legibilidade e desempenho gráfico em partidas reais.
+
 ## Próximas fases
 
 - [ ] Adicionar espada e escudo, martelo, adagas e arco após validar o combate com as três armas iniciais.
-- [ ] 06. Blockout dos cinco mapas e testes de desempenho.
 - [ ] 07. Modos adicionais.
 - [ ] 08. Arte, animação, som e balanceamento.
 - [ ] 09. Exportação Linux e Windows, LAN e Hamachi.

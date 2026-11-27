@@ -9,3 +9,5 @@ A versão 3 acrescenta o identificador da arma ao registro do cliente. O host o 
 A versão 4 replica perfis, configurações de lobby, pontuação e fases por mensagens confiáveis. O host processa eliminações, cronômetro e regras de respawn. Entradas novas ficam restritas ao lobby. Host e cliente precisam da mesma revisão.
 
 A versão 5 recebe intenções confiáveis de pegar, soltar e arremessar. Só o host resolve posse, colisões, destruição, dano e sorteio de eventos. Objetos e armadilhas são replicados em um canal separado dos jogadores. As transições de fase enviam o estado completo e usam uma revisão de rodada para descartar snapshots antigos.
+
+A versão 6 replica o identificador da arena no estado confiável do lobby. Cada peer monta a cena a partir do mesmo catálogo. O host usa os spawns, posições de objetos, zonas de perigo e limite de queda da arena escolhida.

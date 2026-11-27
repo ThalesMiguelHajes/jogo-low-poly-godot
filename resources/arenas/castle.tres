@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="ArenaData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/arena_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://maps/arena_blockout.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"castle"
+display_name = "O Castelo"
+description = "Pátio de pedra com alavanca para acionar os espinhos."
+scene = ExtResource("2")
+layout = 2
+spawn_points = PackedVector3Array(-4, 0, 3, 4, 0, 3, -4, 0, -3, 4, 0, -3, -8, 0, 0, 8, 0, 0, 0, 0, 6, 0, 0, -6)
+prop_points = PackedVector3Array(-6, 0, -3, 6, 0, 3, -6, 0, 3, 6, 0, -3, -2.5, 0, -6, 2.5, 0, 6, 9.2, 0, 0, -9.2, 0, 0)
+hazard_zones = PackedVector3Array(-3.1, 0, 0, 3.1, 0, 0, 0, 0, 3.1, 0, 0, -3.1)
+hazard_kinds = PackedInt32Array(0)
+chaos_intervals = PackedFloat32Array(24, 14, 9, 6)
+prop_limits = PackedInt32Array(3, 5, 6, 8)
+lever_enabled = true
+hazard_lever = Vector3(-8, 0, -4.8)

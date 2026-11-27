@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ArenaData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://resources/arena_data.gd" id="1"]
+[ext_resource type="PackedScene" path="res://maps/arena_blockout.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"forge"
+display_name = "A Forja"
+description = "Plataformas sobre lava. O knockback pode derrubar jogadores."
+scene = ExtResource("2")
+layout = 5
+spawn_points = PackedVector3Array(-7, 0, 2, 7, 0, 2, -7, 0, -2, 7, 0, -2, -9, 0, 0, 9, 0, 0, 0, 0, 4.3, 0, 0, -4.3)
+prop_points = PackedVector3Array(-8.8, 0, -2.7, 8.8, 0, 2.7, -8.8, 0, 2.7, 8.8, 0, -2.7, -0.8, 0, -3, 0.8, 0, 3, -5.7, 0, 2.7, 5.7, 0, -2.7)
+hazard_zones = PackedVector3Array(-7, 0, 0, 7, 0, 0, 0, 0, 4, 0, 0, -4)
+hazard_kinds = PackedInt32Array(1)
+chaos_intervals = PackedFloat32Array(26, 16, 11, 6)
+prop_limits = PackedInt32Array(3, 5, 7, 8)
+fall_height = -1.25

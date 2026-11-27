@@ -17,3 +17,5 @@
 - Cadeiras e barris pegáveis, arremessáveis e sincronizados pelo host.
 - Dano e knockback por impacto, barris quebráveis e eventos sinalizados de espinhos e fogo.
 - Quatro níveis de caos e opção de desligar eventos no lobby.
+- Cinco arenas blockout com escolha e prévia replicadas no lobby.
+- Alavanca de espinhos no Castelo, incêndios em cadeia no Vilarejo e quedas na Forja.

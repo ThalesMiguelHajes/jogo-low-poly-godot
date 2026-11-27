@@ -1,16 +1,18 @@
 extends CanvasLayer
 
 signal ready_changed(is_ready: bool, nickname: String, weapon_id: StringName, color_index: int)
-signal configure_requested(mode: int, duration: int, score_limit: int, rounds: int, max_players: int, chaos_level: int, hazards_enabled: bool)
+signal configure_requested(mode: int, duration: int, score_limit: int, rounds: int, max_players: int, chaos_level: int, hazards_enabled: bool, arena_id: StringName)
 signal advance_requested
 signal leave_requested
 
+const Arenas = preload("res://resources/arenas/catalog.gd")
 const Catalog = preload("res://resources/weapons/catalog.gd")
 const CHAOS_NAMES := ["Low", "Normal", "High", "Absolute Chaos"]
 const COLOR_NAMES := ["Azul", "Vermelho", "Amarelo", "Verde", "Roxo", "Rosa", "Turquesa", "Laranja"]
 const Flow = preload("res://systems/match_flow.gd")
 
 var panel: PanelContainer
+var content: VBoxContainer
 var heading: Label
 var info: Label
 var roster: Label
@@ -26,6 +28,7 @@ var rounds: SpinBox
 var max_players: SpinBox
 var chaos: OptionButton
 var hazards: CheckButton
+var map_choice: OptionButton
 var settings: GridContainer
 var advance_button: Button
 
@@ -37,9 +40,17 @@ func _ready() -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, 16)
 	panel.add_child(margin)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size.x = 335.0
+	margin.add_child(scroll)
 	var column := VBoxContainer.new()
 	column.custom_minimum_size.x = 315.0
-	margin.add_child(column)
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
+	content = column
+	content.minimum_size_changed.connect(_resize_panel)
+	get_viewport().size_changed.connect(_resize_panel)
 	heading = Label.new()
 	heading.add_theme_font_size_override("font_size", 24)
 	column.add_child(heading)
@@ -79,6 +90,13 @@ func _ready() -> void:
 	settings = GridContainer.new()
 	settings.columns = 2
 	column.add_child(settings)
+	_setting_label("Arena")
+	map_choice = OptionButton.new()
+	for arena in Arenas.ALL:
+		map_choice.add_item(arena.display_name)
+		map_choice.get_popup().set_item_tooltip(map_choice.item_count - 1, arena.description)
+	map_choice.item_selected.connect(func(_index: int) -> void: _send_settings())
+	settings.add_child(map_choice)
 	_setting_label("Modo")
 	mode = OptionButton.new()
 	mode.add_item("Free for All")
@@ -107,6 +125,11 @@ func _ready() -> void:
 	leave.pressed.connect(func() -> void: leave_requested.emit())
 	column.add_child(leave)
 	panel.hide()
+	_resize_panel()
+
+func _resize_panel() -> void:
+	var available := maxf(64.0, get_viewport().get_visible_rect().size.y - 48.0)
+	panel.size.y = minf(available, content.get_combined_minimum_size().y + 32.0)
 
 func render(view: Dictionary, local_id: int) -> void:
 	var phase: int = view.phase
@@ -126,7 +149,11 @@ func render(view: Dictionary, local_id: int) -> void:
 	roster.text = "\n".join(lines)
 	var titles := ["Lobby", "Partida", "Fim de rodada", "Resultado final"]
 	heading.text = titles[phase]
-	info.text = "Pátio · %s · %d min" % [mode_name, int(float(view.duration) / 60.0)]
+	var arena := Arenas.find(view.arena_id)
+	info.text = "%s · %s · %d min" % [arena.display_name, mode_name, int(float(view.duration) / 60.0)]
+	map_choice.select(Arenas.ALL.find(arena))
+	for index in range(Arenas.ALL.size()):
+		map_choice.set_item_disabled(index, int(view.mode) not in Arenas.ALL[index].compatible_modes)
 	info.text += " · %d/%d" % [view.players.size(), view.max_players]
 	if in_lobby:
 		info.text += "\n%d rodadas" % view.rounds if last_man else "\n%d pontos para vencer" % view.score_limit
@@ -188,4 +215,5 @@ func _send_profile() -> void:
 
 func _send_settings() -> void:
 	if hazards != null:
-		configure_requested.emit(mode.selected, int(duration.value) * 60, int(score_limit.value), int(rounds.value), int(max_players.value), chaos.selected, hazards.button_pressed)
+		configure_requested.emit(mode.selected, int(duration.value) * 60, int(score_limit.value), int(rounds.value), int(max_players.value), chaos.selected, hazards.button_pressed,
+			Arenas.ALL[map_choice.selected].id)

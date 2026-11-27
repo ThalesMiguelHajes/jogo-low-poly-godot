@@ -6,8 +6,9 @@ const Catalog = preload("res://resources/weapons/catalog.gd")
 const Flow = preload("res://systems/match_flow.gd")
 const Lobby = preload("res://ui/lobby.gd")
 const Chaos = preload("res://systems/arena_chaos.gd")
-const PROTOCOL_VERSION := 5
-const Arena = preload("res://maps/test_arena.gd")
+const PROTOCOL_VERSION := 6
+const Arenas = preload("res://resources/arenas/catalog.gd")
+const Blockout = preload("res://maps/arena_blockout.gd")
 const Player = preload("res://entities/player.gd")
 const LocalView = preload("res://entities/local_view.gd")
 const SessionMenu = preload("res://ui/session_menu.gd")
@@ -24,6 +25,9 @@ var match_sync := 0.0
 var world_revision := 0
 var lobby: Lobby
 var chaos: Chaos
+var current_arena: ArenaData
+var arena_node: Node3D
+var player_slots: Dictionary[int, int] = {}
 
 var players: Dictionary[int, Player] = {}
 var slots: Dictionary[int, int] = {}
@@ -40,9 +44,10 @@ var connect_deadline := 0
 var snapshot_tick := 0
 
 func _ready() -> void:
-	add_child(Arena.new())
 	chaos = Chaos.new()
+	chaos.arena = Arenas.ALL[0]
 	add_child(chaos)
+	_set_arena(Arenas.ALL[0])
 	preview = Camera3D.new()
 	preview.position = Vector3(0, 16, 10)
 	preview.rotation_degrees.x = -58.0
@@ -67,6 +72,24 @@ func _ready() -> void:
 	multiplayer.connection_failed.connect(_connection_failed)
 	multiplayer.server_disconnected.connect(_server_disconnected)
 	multiplayer.peer_disconnected.connect(_peer_left)
+
+func _set_arena(selected: ArenaData) -> void:
+	if current_arena == selected:
+		return
+	current_arena = selected
+	if arena_node != null:
+		remove_child(arena_node)
+		arena_node.queue_free()
+	arena_node = current_arena.scene.instantiate() as Node3D
+	if arena_node is Blockout:
+		(arena_node as Blockout).definition = current_arena
+	add_child(arena_node)
+	chaos.set_arena(current_arena)
+	for id in players:
+		var body := players[id]
+		body.spawn_point = current_arena.spawn_points[player_slots[id]]
+		body.position = body.spawn_point
+		body.target_position = body.position
 
 func host(port: int) -> void:
 	if network != null:
@@ -137,7 +160,7 @@ func _publish_roster() -> void:
 func _positions() -> Dictionary:
 	var positions := {}
 	for id in slots:
-		positions[id] = players[id].position if players.has(id) else Arena.SPAWNS[slots[id]]
+		positions[id] = players[id].position if players.has(id) else current_arena.spawn_points[slots[id]]
 	return positions
 
 @rpc("authority", "call_remote", "reliable")
@@ -149,13 +172,15 @@ func _apply_roster(roster: Dictionary, positions: Dictionary, weapons: Dictionar
 		if not roster.has(id):
 			players[id].queue_free()
 			players.erase(id)
+			player_slots.erase(id)
 	for id: int in roster:
+		player_slots[id] = roster[id]
 		if players.has(id):
 			continue
 		var body := Player.new()
 		body.tint = COLORS[roster[id]]
 		body.weapon = Catalog.find(weapons[id])
-		body.spawn_point = Arena.SPAWNS[roster[id]]
+		body.spawn_point = current_arena.spawn_points[roster[id]]
 		body.position = positions[id]
 		body.target_position = body.position
 		players[id] = body
@@ -207,7 +232,7 @@ func _set_profile(id: int, ready: bool, nickname: String, weapon_id: StringName,
 	_publish_match()
 
 func _configure(mode: int, duration: int, score_limit: int, rounds: int, max_players: int = 8,
-		level: int = Chaos.Level.NORMAL, hazards_enabled: bool = true) -> void:
+		level: int = Chaos.Level.NORMAL, hazards_enabled: bool = true, arena_id: StringName = &"courtyard") -> void:
 	if local_id != 1 or flow.phase != Flow.Phase.LOBBY:
 		return
 	flow.mode = Flow.Mode.LAST_MAN_STANDING if mode == Flow.Mode.LAST_MAN_STANDING else Flow.Mode.FREE_FOR_ALL
@@ -217,6 +242,10 @@ func _configure(mode: int, duration: int, score_limit: int, rounds: int, max_pla
 	flow.max_players = clampi(max_players, maxi(2, profiles.size()), COLORS.size())
 	flow.chaos_level = clampi(level, Chaos.Level.LOW, Chaos.Level.ABSOLUTE)
 	flow.hazards_enabled = hazards_enabled
+	var selected := Arenas.find(arena_id)
+	if flow.mode not in selected.compatible_modes:
+		selected = Arenas.for_mode(flow.mode)
+	flow.arena_id = selected.id
 	_publish_match()
 
 func _advance() -> void:
@@ -282,7 +311,7 @@ func _publish_match(include_states: bool = false) -> void:
 	var view := {
 		"phase": flow.phase, "mode": flow.mode, "duration": flow.duration,
 		"score_limit": flow.score_limit, "max_players": flow.max_players, "rounds": flow.rounds, "round_number": flow.round_number,
-		"remaining": ceili(flow.remaining), "players": profiles.duplicate(true),
+		"arena_id": flow.arena_id, "remaining": ceili(flow.remaining), "players": profiles.duplicate(true),
 		"scores": flow.scores.duplicate(), "winners": flow.winners.duplicate(),
 		"chaos_level": flow.chaos_level, "hazards_enabled": flow.hazards_enabled, "world_revision": world_revision,
 	}
@@ -297,6 +326,9 @@ func _publish_match(include_states: bool = false) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _receive_match(view: Dictionary) -> void:
 	match_view = view
+	_set_arena(Arenas.find(view.arena_id))
+	if view.phase == Flow.Phase.LOBBY and chaos.level != view.chaos_level:
+		chaos.reset(view.chaos_level, false, false)
 	if local_id != 1 and view.has("states"):
 		_apply_states(view.states)
 		chaos.apply_snapshot(view.chaos, true)
@@ -349,7 +381,10 @@ func _physics_process(delta: float) -> void:
 				players[id].desired_block = false
 				if players[id].attack_held:
 					_queue_action(id, Combat.Action.CANCEL_ATTACK)
-			players[id].simulate(delta, flow.mode == Flow.Mode.FREE_FOR_ALL)
+			var body := players[id]
+			body.simulate(delta, flow.mode == Flow.Mode.FREE_FOR_ALL)
+			if body.position.y < current_arena.fall_height:
+				body.combat.fall()
 		for body in players.values():
 			body.combat.strike()
 		chaos.tick(delta, players)
@@ -370,7 +405,7 @@ func _physics_process(delta: float) -> void:
 		notice = ("Cuidado: %s prestes a surgir" if chaos.hazard.state == Chaos.Hazard.State.WARNING
 			else "Perigo: %s") % hazard_name
 	hud.update_values(local.combat, match_view, playing and _in_match(),
-		Input.is_action_pressed("scoreboard"), carried, notice)
+		Input.is_action_pressed("scoreboard"), carried, notice, chaos.near_lever(local.position) and match_view.hazards_enabled)
 
 func _send_interaction(action: Chaos.Action) -> void:
 	if local_id == 1:
@@ -506,6 +541,7 @@ func _reset(message: String) -> void:
 	for body in players.values():
 		body.queue_free()
 	players.clear()
+	player_slots.clear()
 	slots.clear()
 	equipment.clear()
 	input_at.clear()
@@ -513,6 +549,7 @@ func _reset(message: String) -> void:
 	observed_dead.clear()
 	match_view.clear()
 	flow = Flow.new()
+	_set_arena(Arenas.ALL[0])
 	chaos.reset(Chaos.Level.NORMAL, false, false)
 	match_sync = 0.0
 	world_revision = 0

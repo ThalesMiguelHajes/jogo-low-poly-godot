@@ -1,12 +1,7 @@
-extends Node3D
+extends "res://maps/arena_geometry.gd"
 
 const TABLE = preload("res://assets/kaykit/dungeon/table_long.gltf.glb")
 const MARKET = preload("res://assets/kaykit/medieval/building_market_red.gltf")
-
-const SPAWNS: Array[Vector3] = [
-	Vector3(-4, 0, 3), Vector3(4, 0, 3), Vector3(-4, 0, -3), Vector3(4, 0, -3),
-	Vector3(-8, 0, 0), Vector3(8, 0, 0), Vector3(0, 0, 6), Vector3(0, 0, -6),
-]
 
 func _ready() -> void:
 	var sky := WorldEnvironment.new()
@@ -37,20 +32,6 @@ func _ready() -> void:
 			if (x + z) % 4 == 0:
 				_tile(Vector3(x, 0.005, z))
 
-func _prop(scene: PackedScene, at: Vector3, size: Vector3, model_scale: float = 1.0) -> void:
-	var body := StaticBody3D.new()
-	body.position = at
-	var model := scene.instantiate() as Node3D
-	model.scale *= model_scale
-	body.add_child(model)
-	var collider := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	collider.position.y = size.y * 0.5
-	collider.shape = box
-	body.add_child(collider)
-	add_child(body)
-
 func _tile(at: Vector3) -> void:
 	var tile := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
@@ -59,24 +40,3 @@ func _tile(at: Vector3) -> void:
 	tile.material_override = _material(Color("#967f64"))
 	tile.position = at
 	add_child(tile)
-
-func _box(at: Vector3, size: Vector3, color: Color) -> void:
-	var body := StaticBody3D.new()
-	body.position = at
-	var visual := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	visual.mesh = mesh
-	visual.material_override = _material(color)
-	body.add_child(visual)
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	collision.shape = shape
-	body.add_child(collision)
-	add_child(body)
-
-func _material(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	return material

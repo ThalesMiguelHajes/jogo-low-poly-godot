@@ -38,7 +38,7 @@ func _ready() -> void:
 	column.add_child(scoreboard)
 	panel.hide()
 
-func update_values(combat: SteelCombat, view: Dictionary, active: bool, show_scores: bool, carried: String, hazard_notice: String) -> void:
+func update_values(combat: SteelCombat, view: Dictionary, active: bool, show_scores: bool, carried: String, hazard_notice: String, lever_near: bool) -> void:
 	panel.visible = active
 	health.max_value = combat.rules.max_health
 	stamina.max_value = combat.rules.max_stamina
@@ -60,7 +60,10 @@ func update_values(combat: SteelCombat, view: Dictionary, active: bool, show_sco
 			lines.append("%s · %d" % [view.players[id].nickname, view.scores.get(id, 0)])
 		scoreboard.text = "\n".join(lines)
 	interaction.visible = combat.health > 0
-	interaction.text = "E · Pegar objeto" if carried.is_empty() else carried + " · R arremessa · G solta"
+	if carried.is_empty():
+		interaction.text = "E · Acionar alavanca" if lever_near else "E · Pegar objeto"
+	else:
+		interaction.text = carried + " · R arremessa · G solta"
 	environment.text = hazard_notice
 	environment.visible = not hazard_notice.is_empty()
 	special.visible = combat.health > 0

@@ -9,6 +9,7 @@ var duration := 300
 var score_limit := 10
 var rounds := 3
 var max_players := 8
+var arena_id: StringName = &"courtyard"
 var chaos_level := 1
 var hazards_enabled := true
 var remaining := 0.0

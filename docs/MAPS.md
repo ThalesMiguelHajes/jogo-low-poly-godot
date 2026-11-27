@@ -1,7 +1,16 @@
 # Mapas
 
-A arena inicial é um pátio plano com limites, pilares e pontos de entrada distribuídos. Os próximos blockouts são Taverna, Castelo, Vilarejo, Coliseu e Forja.
+O host escolhe a arena no lobby. A prévia e a escolha são replicadas. Cada ArenaData declara a cena, os modos compatíveis, a lotação recomendada, oito pontos de spawn, posições de objetos e seu perfil de caos.
 
-O pátio usa cadeiras, mesas e barris do KayKit Dungeon Remastered e barracas do Medieval Hexagon no fundo. As mesas e barracas têm colisores estáticos. Cadeiras e barris usam corpos rígidos simulados pelo host. Barris quebram sob impactos fortes.
+| Arena | Blockout e mecânica disponível |
+|---|---|
+| Pátio | Arena de referência com móveis KayKit, espinhos e chamas. |
+| A Taverna | Salão com mesas, balcão e bancos. A maior densidade de cadeiras e barris favorece arremessos. |
+| O Castelo | Pátio de pedra com passagens estreitas. **E** junto da alavanca aciona uma área de espinhos com aviso. |
+| O Vilarejo | Ruas de mercado e barracas. Barris quebrados iniciam chamas que podem incendiar outros barris próximos. |
+| O Coliseu | Arena circular aberta. Os perigos se alternam entre o anel e o centro. |
+| A Forja | Plataformas e pontes sobre lava. Cair elimina o jogador. Em FFA, um empurrão recente dá o ponto ao atacante. |
 
-O Chaos Level define quantos objetos entram no pátio e o intervalo entre eventos. Low usa quatro objetos e 24 s entre eventos, Normal seis e 15 s, High sete e 10 s, e Absolute Chaos oito e 6 s. O host pode desligar só os eventos. Espinhos e chamas aparecem em zonas marcadas com aviso de 1,25 s antes da ativação.
+As mesas e barracas têm colisores estáticos. Cadeiras e barris usam corpos rígidos simulados pelo host. O Chaos Level ajusta a quantidade de objetos e a frequência dos eventos por arena. Desligar eventos também desativa a alavanca e as chamas em cadeia. A lava continua sendo um limite do cenário.
+
+Portões móveis, plataformas que desabam, martelos mecânicos e redução da área segura ficam para iterações posteriores.

@@ -25,6 +25,9 @@ var hurtbox: Area3D
 var hit_shape: CollisionShape3D
 var current_attack: Attack
 var last_attacker: SteelCombat
+var last_push_source: SteelCombat
+var push_credit_remaining := 0.0
+const FALL_CREDIT_TIME := 2.0
 var targets: Dictionary[int, bool] = {}
 
 func _ready() -> void:
@@ -54,6 +57,7 @@ func _ready() -> void:
 
 func tick(delta: float, blocking: bool, action: Action, move: Vector3, forward: Vector3,
 		attack_held: bool = false, cancel_charge: bool = false) -> void:
+	push_credit_remaining = maxf(0.0, push_credit_remaining - delta)
 	dodge_wait = maxf(0.0, dodge_wait - delta)
 	special_wait = maxf(0.0, special_wait - delta)
 	parry_remaining = maxf(0.0, parry_remaining - delta)
@@ -155,10 +159,19 @@ func receive_hit(direction: Vector3, attack: Attack, attacker: SteelCombat = nul
 			_enter(State.STUNNED, rules.guard_break)
 	else:
 		forced_velocity = direction * attack.knockback
+		if attacker != null and not forced_velocity.is_zero_approx():
+			last_push_source = attacker
+			push_credit_remaining = FALL_CREDIT_TIME
 		_enter(State.KNOCKBACK, rules.knockback_duration)
 	health = maxf(0.0, health - damage)
 	if health == 0.0:
 		last_attacker = attacker
+		_enter(State.DEAD, rules.respawn_delay)
+
+func fall() -> void:
+	if state != State.DEAD:
+		health = 0.0
+		last_attacker = last_push_source if push_credit_remaining > 0.0 and is_instance_valid(last_push_source) else null
 		_enter(State.DEAD, rules.respawn_delay)
 
 func reset() -> void:
@@ -168,6 +181,8 @@ func reset() -> void:
 	special_wait = 0.0
 	parry_remaining = 0.0
 	last_attacker = null
+	last_push_source = null
+	push_credit_remaining = 0.0
 	targets.clear()
 	_enter(State.IDLE)
 
