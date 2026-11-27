@@ -13,3 +13,9 @@ A arma acompanha o encaixe da mão do rig KayKit. Cada AttackData define `animat
 Golpes normais, carregados e especiais têm rastros distintos. Acertos, bloqueios e aparos produzem faíscas. Com um objeto na mão, o clique esquerdo arremessa e o direito solta. Ataques de arma, especiais e bloqueio ficam indisponíveis enquanto o objeto estiver na mão.
 
 A esquiva deixa duas linhas azuladas ao longo do deslocamento. O rastro se apaga em até 0,22 s após o último ponto. Cada instância desenha o efeito com as posições já sincronizadas da esquiva.
+
+## Combo da lança
+
+Três cliques soltos no ritmo encadeiam estocada, varrida lateral de 200° e giro de 360°. Os golpes gastam 16, 18 e 25 de stamina. O HUD mostra o próximo golpe quando a janela abre. O host aceita um clique nos últimos 160 ms da recuperação ou até 280 ms após ela. Um clique adiantado dentro dessa janela aguarda o fim da recuperação.
+
+O combo funciona mesmo se o golpe anterior errar. Perder a janela, usar um carregado ou especial, bloquear, esquivar ou ser atordoado encerra a sequência. Segurar o botão ainda prepara um ataque carregado. **Q** continua sendo a estocada com avanço.

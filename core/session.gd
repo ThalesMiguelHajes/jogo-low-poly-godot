@@ -7,7 +7,7 @@ const Flow = preload("res://systems/match_flow.gd")
 const Lobby = preload("res://ui/lobby.gd")
 const Chaos = preload("res://systems/arena_chaos.gd")
 const Objectives = preload("res://systems/match_objectives.gd")
-const PROTOCOL_VERSION := 10
+const PROTOCOL_VERSION := 11
 const Arenas = preload("res://resources/arenas/catalog.gd")
 const Blockout = preload("res://maps/arena_blockout.gd")
 const Player = preload("res://entities/player.gd")
@@ -446,7 +446,7 @@ func _physics_process(delta: float) -> void:
 		notice = ("Cuidado: %s prestes a surgir" if chaos.hazard.state == Chaos.Hazard.State.WARNING
 			else "Perigo: %s") % hazard_name
 	hud.update_values(local.combat, match_view, local_id, playing and _in_match(),
-		Input.is_action_pressed("scoreboard"), carried, notice, chaos.near_lever(local.position) and match_view.hazards_enabled)
+		local.combo_prompt(), Input.is_action_pressed("scoreboard"), carried, notice, chaos.near_lever(local.position) and match_view.hazards_enabled)
 
 func _send_interaction(action: Chaos.Action) -> void:
 	if local_id == 1:
@@ -534,7 +534,7 @@ func _snapshot_data() -> Dictionary:
 		states[id] = [
 			body.position, body.rotation.y,
 			Vector4(body.combat.health, body.combat.stamina, body.combat.state, body.respawn_count),
-			body.combat.special_wait, body.combat.visual_state(),
+			body.combat.special_wait, body.combat.visual_state(), body.combat.combo_prompt(),
 		]
 	return states
 
@@ -557,7 +557,7 @@ func _apply_states(states: Dictionary) -> void:
 	for id in states:
 		if players.has(id):
 			var state: Array = states[id]
-			players[id].apply_snapshot(state[0], state[1], state[2], state[3], state[4])
+			players[id].apply_snapshot(state[0], state[1], state[2], state[3], state[4], state[5])
 
 func _unhandled_input(event: InputEvent) -> void:
 	if camera != null and _in_match() and event.is_action_pressed("pause"):

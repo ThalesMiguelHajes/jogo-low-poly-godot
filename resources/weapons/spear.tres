@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=6 format=3]
+[gd_resource type="Resource" load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://resources/weapon_data.gd" id="1"]
 [ext_resource type="Script" path="res://resources/attack_data.gd" id="2"]
@@ -52,15 +52,47 @@ knockback = 8
 guard_damage = 23
 advance_speed = 8.0
 
+[sub_resource type="Resource" id="combo_sweep"]
+script = ExtResource("2")
+animation = &"2H_Melee_Attack_Slice"
+contact_pose = 0.31
+finish_pose = 0.64
+damage = 23
+reach = 1.95
+windup = 0.14
+active = 0.14
+recovery = 0.29
+stamina_cost = 18
+knockback = 5.5
+guard_damage = 18
+sweep_arc_degrees = 200.0
+
+[sub_resource type="Resource" id="combo_spin"]
+script = ExtResource("2")
+motion = 3
+animation = &"2H_Melee_Attack_Spin"
+contact_pose = 0.22
+finish_pose = 0.72
+damage = 26
+reach = 1.8
+windup = 0.22
+active = 0.20
+recovery = 0.50
+stamina_cost = 25
+knockback = 7
+guard_damage = 23
+radial = true
+
 [resource]
 script = ExtResource("1")
 id = &"spear"
 display_name = "Lança"
-description = "Estocadas longas e estreitas."
+description = "Combine estocada, varrida lateral e giro com cliques no ritmo."
 weapon_type = &"spear"
 normal = SubResource("normal")
 charged = SubResource("charged")
 special = SubResource("special")
+combo_followups = Array[ExtResource("2")]([SubResource("combo_sweep"), SubResource("combo_spin")])
 special_name = "Estocada com avanço"
 grip_size = Vector3(0.1, 0.1, 1.15)
 blade_size = Vector3(0.15, 0.13, 0.34)

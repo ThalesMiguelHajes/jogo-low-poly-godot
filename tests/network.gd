@@ -126,6 +126,19 @@ func _client(port: int, host_ip: String) -> void:
 		return
 	if not await _until(func() -> bool: return not host_trail.visible, "remote dodge trail fades"):
 		return
+	if not await _until(func() -> bool: return player.combat.state == Combat.State.IDLE, "spear special recovery ends"):
+		return
+	_tap_attack()
+	if not await _until(func() -> bool: return player.combo_prompt() == 2, "client sees second hit window"):
+		return
+	_tap_attack()
+	if not await _until(func() -> bool: return player.visual_variant == 3 and player.last_animation == player.weapon.combo_followups[0].animation, "sweep animation replicated"):
+		return
+	if not await _until(func() -> bool: return player.combo_prompt() == 3, "client sees third hit window"):
+		return
+	_tap_attack()
+	if not await _until(func() -> bool: return player.visual_variant == 4 and player.last_animation == player.weapon.combo_followups[1].animation, "spin animation replicated"):
+		return
 	session._leave()
 	if not _check(session.players.is_empty() and root.get_camera_3d() == session.preview, "client cleanup"):
 		return
@@ -137,6 +150,10 @@ func _client(port: int, host_ip: String) -> void:
 		return
 	print("CLIENT_PASS")
 	quit()
+
+func _tap_attack() -> void:
+	session._send_action(Combat.Action.ATTACK)
+	session._send_action(Combat.Action.RELEASE_ATTACK)
 
 func _until(condition: Callable, label: String) -> bool:
 	var deadline := Time.get_ticks_msec() + 5000

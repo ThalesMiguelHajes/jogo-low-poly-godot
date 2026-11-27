@@ -40,6 +40,7 @@ var throw_time := 0.0
 var remote_visual := false
 var visual_clock := 0.0
 var visual_variant := 0
+var remote_combo_prompt := 0
 var seen_feedback := 0
 var sampled_pose := false
 var last_animation: StringName
@@ -210,8 +211,9 @@ func reset_for_spawn() -> void:
 	collision_layer = PLAYER_LAYER
 	_update_visibility()
 
-func apply_snapshot(at: Vector3, yaw: float, stats: Vector4, special_wait: float, visual: Vector4) -> void:
+func apply_snapshot(at: Vector3, yaw: float, stats: Vector4, special_wait: float, visual: Vector4, prompt: int) -> void:
 	remote_visual = true
+	remote_combo_prompt = prompt
 	target_position = at
 	target_yaw = yaw
 	combat.special_wait = special_wait
@@ -277,7 +279,7 @@ func _process(delta: float) -> void:
 	if combat.state not in [Combat.State.ACTIVE, Combat.State.RECOVERY]:
 		effects.clear_trail()
 	if combat.state in [Combat.State.WINDUP, Combat.State.ACTIVE, Combat.State.RECOVERY]:
-		_present_attack(_visual_attack())
+		_present_attack(weapon.attack_for_variant(visual_variant))
 	elif combat.state == Combat.State.CHARGING:
 		var attack := weapon.charged
 		var pose := lerpf(0.03, attack.contact_pose * 0.77, clampf(visual_clock / combat.rules.charge_threshold, 0.0, 1.0))
@@ -286,12 +288,8 @@ func _process(delta: float) -> void:
 		_present_body(motion)
 	last_visual_state = combat.state
 
-func _visual_attack() -> Attack:
-	if visual_variant == 1:
-		return weapon.charged
-	if visual_variant == 2 and weapon.special != null:
-		return weapon.special
-	return weapon.normal
+func combo_prompt() -> int:
+	return remote_combo_prompt if remote_visual else combat.combo_prompt()
 
 func _present_attack(attack: Attack) -> void:
 	var pose: float

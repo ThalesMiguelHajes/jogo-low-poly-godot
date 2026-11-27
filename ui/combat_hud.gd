@@ -38,7 +38,7 @@ func _ready() -> void:
 	column.add_child(scoreboard)
 	panel.hide()
 
-func update_values(combat: SteelCombat, view: Dictionary, local_id: int, active: bool, show_scores: bool, carried: String, hazard_notice: String, lever_near: bool) -> void:
+func update_values(combat: SteelCombat, view: Dictionary, local_id: int, active: bool, combo: int, show_scores: bool, carried: String, hazard_notice: String, lever_near: bool) -> void:
 	panel.visible = active
 	health.max_value = combat.rules.max_health
 	stamina.max_value = combat.rules.max_stamina
@@ -47,6 +47,8 @@ func update_values(combat: SteelCombat, view: Dictionary, local_id: int, active:
 	var rounds_mode := Flow.round_mode(view.mode)
 	if combat.state == SteelCombat.State.CHARGING:
 		status.text = "Golpe carregado pronto" if combat.charge_time >= combat.rules.charge_threshold else "Preparando golpe"
+	elif combo > 1 and combat.health > 0 and carried.is_empty():
+		status.text = "Clique esquerdo · Combo %d/%d" % [combo, combat.weapon.combo_followups.size() + 1]
 	elif combat.health > 0:
 		status.text = combat.weapon.display_name
 	else:

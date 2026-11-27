@@ -29,3 +29,4 @@
 - O botão principal do lobby marca prontidão e se torna Iniciar partida para o host quando todos estão prontos.
 - Movimentação vetorial com arrancada, frenagem e reversão mais rápidas. A mobilidade retorna progressivamente após o golpe.
 - Buffer curto de esquiva e interpolação dos jogadores a cada quadro no cliente.
+- Combo da lança com estocada, varrida lateral e giro, com aviso de continuação no HUD.

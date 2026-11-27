@@ -18,5 +18,6 @@ enum Motion { SWEEP, OVERHEAD, THRUST, SPIN, PUNCH }
 @export var knockback := 7.0
 @export var guard_damage := 24.0
 @export var radial := false
+@export_range(0.0, 359.0) var sweep_arc_degrees := 0.0
 @export var advance_speed := 0.0
 @export var blockable := true

@@ -146,7 +146,8 @@ func _path(attack: Attack, t: float) -> Vector3:
 			return Vector3(sin(angle) * radius, lerpf(1.75, 0.47, t), -cos(angle) * radius)
 		_:
 			var radial := attack.motion == Attack.Motion.SPIN
-			var yaw := lerpf(-PI, PI, t) if radial else lerpf(-1.18, 1.18, t)
+			var half_arc := deg_to_rad(attack.sweep_arc_degrees * 0.5) if attack.sweep_arc_degrees > 0.0 else 1.18
+			var yaw := lerpf(-PI, PI, t) if radial else lerpf(-half_arc, half_arc, t)
 			var radius := attack.reach * (1.0 if radial else 0.90)
 			return Vector3(sin(yaw) * radius, 0.90 + 0.19 * sin(PI * t), -cos(yaw) * radius)
 

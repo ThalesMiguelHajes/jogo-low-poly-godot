@@ -25,3 +25,5 @@ As suítes de combate e caos verificam rastro e impacto no cliente, o roteamento
 A suíte de rede verifica que a esquiva do host produz um rastro visível no cliente e que o efeito desaparece sozinho.
 
 A suíte de combate compara a aceleração e velocidade em diagonal e em linha reta, verifica a aceleração de reversão e testa pedidos de esquiva perto do fim da recuperação. A comparação da sensação dos controles entre host e cliente em partida continua manual.
+
+A suíte de rede aciona os cliques da lança no cliente e verifica as janelas e animações replicadas. A suíte de combate testa a varrida lateral, o giro nas costas, dano único por golpe, a expiração da janela e a transição para um ataque carregado.

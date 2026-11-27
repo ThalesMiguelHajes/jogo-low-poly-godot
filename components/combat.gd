@@ -23,6 +23,10 @@ var dodge_buffer := 0.0
 var special_wait := 0.0
 var parry_remaining := 0.0
 var charge_time := 0.0
+var quick_attack: Attack
+var combo_next := 0
+var combo_wait := 0.0
+var combo_queued := false
 var forced_velocity := Vector3.ZERO
 var hitbox: Area3D
 var hurtbox: Area3D
@@ -63,6 +67,12 @@ func _ready() -> void:
 
 func tick(delta: float, blocking: bool, action: Action, move: Vector3, forward: Vector3,
 		attack_held: bool = false, cancel_charge: bool = false) -> void:
+	if cancel_charge or blocking:
+		_clear_combo()
+	elif state == State.IDLE and combo_wait > 0.0:
+		combo_wait = maxf(0.0, combo_wait - delta)
+		if combo_wait == 0.0:
+			_clear_combo()
 	push_credit_remaining = maxf(0.0, push_credit_remaining - delta)
 	dodge_wait = maxf(0.0, dodge_wait - delta)
 	dodge_buffer = maxf(0.0, dodge_buffer - delta)
@@ -72,20 +82,28 @@ func tick(delta: float, blocking: bool, action: Action, move: Vector3, forward: 
 	special_wait = maxf(0.0, special_wait - delta)
 	parry_remaining = maxf(0.0, parry_remaining - delta)
 	remaining = maxf(0.0, remaining - delta)
+	if state == State.RECOVERY and action == Action.ATTACK and combo_next > 0 and remaining <= weapon.combo_buffer:
+		combo_queued = true
 	if state == State.CHARGING:
 		charge_time += delta
 		if cancel_charge:
+			quick_attack = null
 			_enter(State.IDLE)
 		elif not attack_held or charge_time >= rules.charge_limit:
-			var attack := weapon.charged if charge_time >= rules.charge_threshold else weapon.normal
-			if not _start_attack(attack):
+			var attack := weapon.charged if charge_time >= rules.charge_threshold else quick_attack
+			quick_attack = null
+			if not _start_attack(attack if attack != null else weapon.normal):
+				_clear_combo()
 				_enter(State.IDLE)
 		return
 	if remaining == 0.0:
 		match state:
 			State.WINDUP: _enter(State.ACTIVE, current_attack.active)
 			State.ACTIVE: _enter(State.RECOVERY, current_attack.recovery)
-			State.RECOVERY, State.DODGING, State.STUNNED, State.KNOCKBACK: _enter(State.IDLE)
+			State.RECOVERY:
+				combo_wait = weapon.combo_window if combo_next > 0 else 0.0
+				_enter(State.IDLE)
+			State.DODGING, State.STUNNED, State.KNOCKBACK: _enter(State.IDLE)
 	if state != State.IDLE and state != State.BLOCKING:
 		return
 	stamina = minf(rules.max_stamina, stamina + rules.stamina_regen * delta * (0.35 if blocking else 1.0))
@@ -97,13 +115,18 @@ func tick(delta: float, blocking: bool, action: Action, move: Vector3, forward: 
 		_enter(State.DODGING, rules.dodge_duration)
 		return
 	if not blocking:
-		if action == Action.ATTACK and not cancel_charge and stamina >= weapon.normal.stamina_cost:
-			if attack_held:
-				charge_time = 0.0
-				_enter(State.CHARGING)
-			else:
-				_start_attack(weapon.normal)
-			return
+		if (action == Action.ATTACK or combo_queued) and not cancel_charge:
+			var next := weapon.combo_followups[combo_next - 1] if combo_next > 0 else weapon.normal
+			combo_queued = false
+			if stamina >= next.stamina_cost:
+				if attack_held:
+					quick_attack = next
+					charge_time = 0.0
+					_enter(State.CHARGING)
+				else:
+					_start_attack(next)
+				return
+			_clear_combo()
 		if action == Action.SPECIAL and weapon.special != null and special_wait == 0.0 and _start_attack(weapon.special):
 			special_wait = weapon.special_cooldown
 			return
@@ -117,7 +140,14 @@ func _start_attack(attack: Attack) -> bool:
 	stamina -= attack.stamina_cost
 	targets.clear()
 	current_attack = attack
-	if attack.radial:
+	_clear_combo()
+	if not weapon.combo_followups.is_empty():
+		var index := weapon.combo_followups.find(attack)
+		if attack == weapon.normal:
+			combo_next = 1
+		elif index >= 0 and index + 1 < weapon.combo_followups.size():
+			combo_next = index + 2
+	if attack.radial or attack.sweep_arc_degrees > 0.0:
 		var sphere := SphereShape3D.new()
 		sphere.radius = attack.reach
 		hit_shape.shape = sphere
@@ -142,7 +172,9 @@ func strike() -> void:
 			continue
 		var offset := victim.global_position - global_position
 		var direction := Vector3(offset.x, 0, offset.z).normalized()
-		if not current_attack.radial and direction.dot(-global_basis.z) <= 0.0:
+		var arc := current_attack.sweep_arc_degrees
+		var min_dot := cos(deg_to_rad(arc * 0.5)) if arc > 0.0 else 0.0
+		if not current_attack.radial and direction.dot(-global_basis.z) <= min_dot:
 			continue
 		var height := Vector3.UP * 0.65
 		var wall := PhysicsRayQueryParameters3D.create(global_position + height, victim.global_position + height, 1)
@@ -189,14 +221,21 @@ func _notify(kind: Feedback) -> void:
 	feedback = kind
 	feedback_serial += 1
 
+func _clear_combo() -> void:
+	combo_next = 0
+	combo_wait = 0.0
+	combo_queued = false
+
+func combo_prompt() -> int:
+	if combo_next == 0 or combo_queued:
+		return 0
+	if (state == State.IDLE and combo_wait > 0.0) or (state == State.RECOVERY and remaining <= weapon.combo_buffer):
+		return combo_next + 1
+	return 0
+
 func visual_state() -> Vector4:
-	var variant := 0
-	if current_attack == weapon.charged:
-		variant = 1
-	elif current_attack != null and current_attack == weapon.special:
-		variant = 2
 	var clock := charge_time if state == State.CHARGING else remaining
-	return Vector4(clock, variant, feedback_serial, feedback)
+	return Vector4(clock, weapon.attack_variant(current_attack), feedback_serial, feedback)
 
 func fall() -> void:
 	if state != State.DEAD:
@@ -215,9 +254,14 @@ func reset() -> void:
 	last_push_source = null
 	push_credit_remaining = 0.0
 	current_attack = null
+	quick_attack = null
+	_clear_combo()
 	targets.clear()
 	_enter(State.IDLE)
 
 func _enter(next: State, duration: float = 0.0) -> void:
+	if next in [State.BLOCKING, State.DODGING, State.STUNNED, State.KNOCKBACK, State.DEAD]:
+		_clear_combo()
+		quick_attack = null
 	state = next
 	remaining = duration

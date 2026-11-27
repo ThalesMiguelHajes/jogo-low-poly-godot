@@ -25,3 +25,5 @@ A versão 8 envia os apertos e solturas de ataque e defesa como intenções conf
 A versão 9 exige o mesmo balanceamento do machado em host e clientes, para que os rastros acompanhem o alcance usado pelo host.
 
 A versão 10 envia posições dos jogadores a 30 Hz e mantém a arena a 20 Hz. A apresentação dos jogadores no cliente interpola no quadro de renderização. A aceleração, recuperação e esquiva seguem simuladas pelo host.
+
+A versão 11 acrescenta as etapas do combo da lança à apresentação de combate. O host valida o clique, a janela e a stamina. Cada cliente recebe a variante animada e o aviso da próxima etapa.

@@ -16,7 +16,7 @@ func _run() -> void:
 	session = MAIN.instantiate()
 	root.add_child(session)
 	if args[0] == "host":
-		if _defense() and _advanced_attacks() and _movement_and_buffer() and await _axe_range_and_spin():
+		if _defense() and _advanced_attacks() and _movement_and_buffer() and await _axe_range_and_spin() and await _spear_combo():
 			await _host(int(args[1]))
 	else:
 		await _client(int(args[1]))
@@ -163,6 +163,69 @@ func _axe_range_and_spin() -> bool:
 	forward_target.free()
 	rear_target.free()
 	return _check(costs and styles and reach and requires_stamina and spent and radial, "axe cuts at range and its costly spin hits front and rear once")
+
+func _spear_combo() -> bool:
+	var fighter := Combat.new()
+	var flank := Combat.new()
+	var rear := Combat.new()
+	flank.position = Vector3.RIGHT * 1.6
+	rear.position = Vector3.BACK * 1.6
+	root.add_child(fighter)
+	root.add_child(flank)
+	root.add_child(rear)
+	fighter.weapon = Combat.Catalog.find(&"spear")
+	var lance := fighter.weapon
+	var sweep := lance.combo_followups[0]
+	var spin := lance.combo_followups[1]
+	var forward := Vector3.FORWARD
+
+	fighter.tick(0.016, false, Combat.Action.ATTACK, Vector3.ZERO, forward)
+	fighter.tick(lance.normal.windup + 0.01, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	fighter.tick(lance.normal.active + 0.01, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	var timing := fighter.combo_prompt() == 0
+	fighter.tick(lance.normal.recovery - 0.11, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	timing = timing and fighter.combo_prompt() == 2
+	fighter.tick(0.016, false, Combat.Action.ATTACK, Vector3.ZERO, forward)
+	timing = timing and fighter.state == Combat.State.RECOVERY and fighter.combo_queued
+	fighter.tick(0.10, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	timing = timing and fighter.state == Combat.State.WINDUP and fighter.current_attack == sweep
+	await physics_frame
+	await physics_frame
+	fighter.tick(sweep.windup + 0.01, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	fighter.strike()
+	var arcs := flank.health == flank.rules.max_health - sweep.damage and rear.health == rear.rules.max_health
+	fighter.tick(sweep.active + 0.01, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	fighter.tick(sweep.recovery + 0.01, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	timing = timing and fighter.combo_prompt() == 3
+	fighter.tick(0.016, false, Combat.Action.ATTACK, Vector3.ZERO, forward, true)
+	fighter.tick(0.05, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	timing = timing and fighter.current_attack == spin
+	await physics_frame
+	await physics_frame
+	fighter.tick(spin.windup + 0.01, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	fighter.strike()
+	fighter.strike()
+	arcs = arcs and rear.health == rear.rules.max_health - spin.damage
+	arcs = arcs and flank.health == flank.rules.max_health - sweep.damage - spin.damage
+	fighter.tick(spin.active + 0.01, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	fighter.tick(spin.recovery + 0.01, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	var reset := fighter.combo_prompt() == 0
+	fighter._start_attack(lance.normal)
+	fighter._enter(Combat.State.RECOVERY, 0.05)
+	fighter.tick(0.06, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	fighter.tick(lance.combo_window + 0.01, false, Combat.Action.ATTACK, Vector3.ZERO, forward)
+	reset = reset and fighter.current_attack == lance.normal
+	fighter.reset()
+	fighter._start_attack(lance.normal)
+	fighter._enter(Combat.State.RECOVERY, 0.05)
+	fighter.tick(0.06, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	fighter.tick(0.016, false, Combat.Action.ATTACK, Vector3.ZERO, forward, true)
+	fighter.tick(fighter.rules.charge_threshold + 0.01, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	reset = reset and fighter.current_attack == lance.charged and fighter.combo_next == 0
+	fighter.free()
+	flank.free()
+	rear.free()
+	return _check(timing and arcs and reset, "spear combo timing, lateral and rear coverage, and restart")
 
 func _host(port: int) -> void:
 	session.host(port)
