@@ -7,7 +7,7 @@ const Flow = preload("res://systems/match_flow.gd")
 const Lobby = preload("res://ui/lobby.gd")
 const Chaos = preload("res://systems/arena_chaos.gd")
 const Objectives = preload("res://systems/match_objectives.gd")
-const PROTOCOL_VERSION := 7
+const PROTOCOL_VERSION := 8
 const Arenas = preload("res://resources/arenas/catalog.gd")
 const Blockout = preload("res://maps/arena_blockout.gd")
 const Player = preload("res://entities/player.gd")
@@ -359,6 +359,7 @@ func _receive_match(view: Dictionary) -> void:
 	if local_id != 1 and view.has("states"):
 		_apply_states(view.states)
 		chaos.apply_snapshot(view.chaos, true)
+		_refresh_carried_props()
 	for id in players:
 		if view.players.has(id):
 			var profile: Dictionary = view.players[id]
@@ -393,7 +394,7 @@ func _physics_process(delta: float) -> void:
 	var playing := not menu.panel.visible
 	var direction := camera.movement() if playing else Vector2.ZERO
 	var yaw := camera.aim_yaw(local.rotation.y) if playing else local.rotation.y
-	_send_local_input(direction, yaw, playing and Input.is_action_pressed("block"))
+	_send_local_input(direction, yaw)
 	if playing:
 		if Input.is_action_just_pressed("dodge"):
 			_send_action(Combat.Action.DODGE)
@@ -403,12 +404,12 @@ func _physics_process(delta: float) -> void:
 			_send_action(Combat.Action.ATTACK)
 		if Input.is_action_just_released("attack"):
 			_send_action(Combat.Action.RELEASE_ATTACK)
+		if Input.is_action_just_pressed("block"):
+			_send_action(Combat.Action.PRESS_GUARD)
+		if Input.is_action_just_released("block"):
+			_send_action(Combat.Action.RELEASE_GUARD)
 		if Input.is_action_just_pressed("interact"):
 			_send_interaction(Chaos.Action.PICK_UP)
-		elif Input.is_action_just_pressed("drop"):
-			_send_interaction(Chaos.Action.DROP)
-		elif Input.is_action_just_pressed("throw"):
-			_send_interaction(Chaos.Action.THROW)
 	if local_id == 1:
 		var now := Time.get_ticks_msec()
 		for id in players:
@@ -418,7 +419,7 @@ func _physics_process(delta: float) -> void:
 				if players[id].attack_held:
 					_queue_action(id, Combat.Action.CANCEL_ATTACK)
 			var body := players[id]
-			body.simulate(delta, not Flow.round_mode(flow.mode))
+			body.simulate(delta, not Flow.round_mode(flow.mode), chaos.carried_by(id) != null)
 			if body.position.y < current_arena.fall_height:
 				body.combat.fall()
 		for body in players.values():
@@ -433,6 +434,8 @@ func _physics_process(delta: float) -> void:
 		for body in players.values():
 			body.interpolate(delta)
 		chaos.interpolate(delta, players)
+	if local_id == 1:
+		_refresh_carried_props()
 	objectives.present(match_view, players)
 	var prop := chaos.carried_by(local_id)
 	var carried := prop.data.display_name if prop != null else ""
@@ -456,8 +459,8 @@ func _interaction_intent(action: int) -> void:
 		_queue_interaction(multiplayer.get_remote_sender_id(), action)
 
 func _queue_interaction(id: int, action: int) -> void:
-	if _in_match() and players.has(id) and action in Chaos.Action.values():
-		chaos.request(id, action as Chaos.Action)
+	if _in_match() and players.has(id) and action == Chaos.Action.PICK_UP:
+		chaos.request(id, Chaos.Action.PICK_UP)
 
 func _send_action(action: Combat.Action) -> void:
 	if local_id == 1:
@@ -474,38 +477,52 @@ func _queue_action(id: int, action: int) -> void:
 	if not _in_match() or not players.has(id):
 		return
 	var player := players[id]
+	var carrying := chaos.carried_by(id) != null
 	match action:
 		Combat.Action.RELEASE_ATTACK:
 			player.attack_held = false
+		Combat.Action.RELEASE_GUARD:
+			player.desired_block = false
 		Combat.Action.CANCEL_ATTACK:
 			player.attack_held = false
 			player.cancel_charge = true
+			player.desired_block = false
+		Combat.Action.PRESS_GUARD:
+			if carrying:
+				player.desired_block = false
+				chaos.request(id, Chaos.Action.DROP)
+			else:
+				player.desired_block = true
 		Combat.Action.ATTACK:
-			if not player.attack_held and player.queued_action == Combat.Action.NONE \
+			if carrying:
+				chaos.request(id, Chaos.Action.THROW)
+			elif not player.attack_held and player.queued_action == Combat.Action.NONE \
 					and player.combat.state != Combat.State.CHARGING:
 				player.attack_held = true
 				player.queued_action = Combat.Action.ATTACK
-		Combat.Action.DODGE, Combat.Action.SPECIAL:
+		Combat.Action.DODGE:
 			if player.queued_action == Combat.Action.NONE:
-				player.queued_action = action as Combat.Action
+				player.queued_action = Combat.Action.DODGE
+		Combat.Action.SPECIAL:
+			if not carrying and player.queued_action == Combat.Action.NONE:
+				player.queued_action = Combat.Action.SPECIAL
 
-func _send_local_input(direction: Vector2, yaw: float, blocking: bool) -> void:
+func _send_local_input(direction: Vector2, yaw: float) -> void:
 	if local_id == 1:
-		_apply_input(1, direction, yaw, blocking)
+		_apply_input(1, direction, yaw)
 	else:
-		_input_intent.rpc_id(1, direction, yaw, blocking)
+		_input_intent.rpc_id(1, direction, yaw)
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func _input_intent(direction: Vector2, yaw: float, blocking: bool) -> void:
+func _input_intent(direction: Vector2, yaw: float) -> void:
 	if local_id == 1:
-		_apply_input(multiplayer.get_remote_sender_id(), direction, yaw, blocking)
+		_apply_input(multiplayer.get_remote_sender_id(), direction, yaw)
 
-func _apply_input(id: int, direction: Vector2, yaw: float, blocking: bool) -> void:
+func _apply_input(id: int, direction: Vector2, yaw: float) -> void:
 	if not _in_match() or not players.has(id) or not direction.is_finite() or not is_finite(yaw):
 		return
 	players[id].desired_move = direction.limit_length()
 	players[id].desired_yaw = wrapf(yaw, -PI, PI)
-	players[id].desired_block = blocking
 	input_at[id] = Time.get_ticks_msec()
 
 func _snapshot_data() -> Dictionary:
@@ -515,7 +532,7 @@ func _snapshot_data() -> Dictionary:
 		states[id] = [
 			body.position, body.rotation.y,
 			Vector4(body.combat.health, body.combat.stamina, body.combat.state, body.respawn_count),
-			body.combat.special_wait, body.spinning,
+			body.combat.special_wait, body.combat.visual_state(),
 		]
 	return states
 
@@ -528,6 +545,11 @@ func _snapshot(revision: int, states: Dictionary) -> void:
 func _arena_snapshot(revision: int, effects: Array) -> void:
 	if _in_match() and revision == match_view.world_revision:
 		chaos.apply_snapshot(effects)
+		_refresh_carried_props()
+
+func _refresh_carried_props() -> void:
+	for id in players:
+		players[id].set_carried_prop(chaos.carried_by(id))
 
 func _apply_states(states: Dictionary) -> void:
 	for id in states:

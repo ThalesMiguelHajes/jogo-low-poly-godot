@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Session = preload("res://core/session.gd")
+const Combat = preload("res://components/combat.gd")
 const Chaos = preload("res://systems/arena_chaos.gd")
 const Flow = preload("res://systems/match_flow.gd")
 const MAIN = preload("res://main.tscn")
@@ -49,13 +50,17 @@ func _host(port: int) -> void:
 	await physics_frame
 	if not _check(barrel.carrier == remote and world.carried_by(1) == null, "exclusive possession"):
 		return
-	if not await _until(func() -> bool: return barrel.carrier == 0, "host sees drop"):
+	if not await _until(func() -> bool: return barrel.carrier == 0, "guard input drops item"):
+		return
+	if not _check(not guest.desired_block and guest.combat.state != Combat.State.BLOCKING, "guard input never blocks while carrying"):
 		return
 	if not await _until(func() -> bool: return barrel.carrier == remote, "client can pick up dropped barrel"):
 		return
 	host.position = Vector3(0, 0, -3.5)
 	var full_hp := host.combat.health
-	if not await _until(func() -> bool: return host.combat.health < full_hp and barrel.broken, "throw collision damages player and breaks barrel"):
+	if not await _until(func() -> bool: return host.combat.health < full_hp and barrel.broken, "attack input throws item and breaks barrel"):
+		return
+	if not _check(guest.combat.current_attack == null and guest.combat.stamina == guest.combat.rules.max_stamina, "carrying suppresses melee and specials"):
 		return
 	var after_throw := host.combat.health
 	if not _check(after_throw >= full_hp - barrel.data.max_damage and host.combat.last_attacker == null, "bounded nonlethal object damage"):
@@ -96,14 +101,25 @@ func _client(port: int) -> void:
 	session.set_physics_process(false)
 	if not await _until(func() -> bool: return barrel.target_pose.origin.z > -1.05 and barrel.target_pose.origin.z < -0.55, "barrel starts near guest"):
 		return
-	session._send_local_input(Vector2.ZERO, 0.0, false)
+	session._send_local_input(Vector2.ZERO, 0.0)
 	session._send_interaction(Chaos.Action.PICK_UP)
 	if not await _until(func() -> bool: return barrel.carrier == session.local_id, "replicated pickup"):
 		return
+	if not _check(not session.players[session.local_id].weapon_socket.visible, "held prop hides equipped weapon"):
+		return
+	session._send_action(Combat.Action.SPECIAL)
 	await create_timer(0.23).timeout
-	session._send_local_input(Vector2.ZERO, 0.0, false)
-	session._send_interaction(Chaos.Action.DROP)
+	session._send_local_input(Vector2.ZERO, 0.0)
+	session._send_action(Combat.Action.PRESS_GUARD)
 	if not await _until(func() -> bool: return barrel.carrier == 0, "replicated drop"):
+		return
+	session._send_action(Combat.Action.RELEASE_GUARD)
+	session._send_action(Combat.Action.PRESS_GUARD)
+	var guest := session.players[session.local_id]
+	if not await _until(func() -> bool: return guest.combat.state == Combat.State.BLOCKING, "fresh guard press blocks with empty hands"):
+		return
+	session._send_action(Combat.Action.RELEASE_GUARD)
+	if not await _until(func() -> bool: return guest.combat.state == Combat.State.IDLE, "released guard clears block"):
 		return
 	if not _check(barrel.freeze and barrel.collision_layer == 0, "client prop stays non-simulated"):
 		return
@@ -113,8 +129,9 @@ func _client(port: int) -> void:
 		return
 	if not await _until(func() -> bool: return host.target_position.z < -3.3, "target ahead of throw"):
 		return
-	session._send_local_input(Vector2.ZERO, 0.0, false)
-	session._send_interaction(Chaos.Action.THROW)
+	session._send_local_input(Vector2.ZERO, 0.0)
+	session._send_action(Combat.Action.ATTACK)
+	session._send_action(Combat.Action.RELEASE_ATTACK)
 	if not await _until(func() -> bool: return barrel.broken and host.combat.health < host.combat.rules.max_health, "replicated break and damage"):
 		return
 	var world := session.chaos

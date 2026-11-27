@@ -45,7 +45,9 @@ func update_values(combat: SteelCombat, view: Dictionary, local_id: int, active:
 	health.value = combat.health
 	stamina.value = combat.stamina
 	var rounds_mode := Flow.round_mode(view.mode)
-	if combat.health > 0:
+	if combat.state == SteelCombat.State.CHARGING:
+		status.text = "Golpe carregado pronto" if combat.charge_time >= combat.rules.charge_threshold else "Preparando golpe"
+	elif combat.health > 0:
 		status.text = combat.weapon.display_name
 	else:
 		status.text = "Eliminado nesta rodada" if rounds_mode else "Aguardando respawn"
@@ -70,10 +72,10 @@ func update_values(combat: SteelCombat, view: Dictionary, local_id: int, active:
 	if carried.is_empty():
 		interaction.text = "E · Acionar alavanca" if lever_near else "E · Pegar objeto"
 	else:
-		interaction.text = carried + " · R arremessa · G solta"
+		interaction.text = carried + " · Esq. arremessa · Dir. solta"
 	environment.text = hazard_notice
 	environment.visible = not hazard_notice.is_empty()
-	special.visible = combat.health > 0 and combat.weapon.special != null
+	special.visible = combat.health > 0 and combat.weapon.special != null and carried.is_empty()
 	if special.visible:
 		var cooldown := " (%.1f s)" % combat.special_wait if combat.special_wait > 0.0 else ""
 		special.text = "Q · " + combat.weapon.special_name + cooldown

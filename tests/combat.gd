@@ -154,12 +154,16 @@ func _client(port: int) -> void:
 	session.set_physics_process(false)
 	for swing in range(3):
 		for frame in range(8):
-			session._send_local_input(Vector2.ZERO, 0.0, false)
+			session._send_local_input(Vector2.ZERO, 0.0)
 			await physics_frame
 		session._send_action(Combat.Action.ATTACK)
 		session._send_action(Combat.Action.RELEASE_ATTACK)
 		if swing == 0:
 			if not await _until(func() -> bool: return attacker.combat.stamina < attacker.combat.rules.max_stamina, "replicated stamina cost"):
+				return
+			if not await _until(func() -> bool: return attacker.effects.trail_instance.visible, "replicated swing trail"):
+				return
+			if not await _until(func() -> bool: return defender.seen_feedback > 0, "replicated impact feedback"):
 				return
 		await create_timer(0.82).timeout
 	if not _check(defender.combat.state == Combat.State.DEAD and defender.combat.health == 0.0, "replicated death"):

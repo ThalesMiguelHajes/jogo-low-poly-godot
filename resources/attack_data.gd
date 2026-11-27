@@ -1,6 +1,13 @@
 class_name AttackData
 extends Resource
 
+enum Motion { SWEEP, OVERHEAD, THRUST, SPIN, PUNCH }
+
+@export var motion := Motion.SWEEP
+@export var animation: StringName = &"2H_Melee_Attack_Slice"
+@export_range(0.05, 0.95) var contact_pose := 0.31
+@export_range(0.05, 0.98) var finish_pose := 0.64
+
 @export var damage := 34.0
 @export var reach := 1.75
 @export var width := 1.65

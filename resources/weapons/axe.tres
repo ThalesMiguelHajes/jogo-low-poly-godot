@@ -7,6 +7,10 @@
 
 [sub_resource type="Resource" id="normal"]
 script = ExtResource("2")
+motion = 1
+animation = &"2H_Melee_Attack_Chop"
+contact_pose = 0.39
+finish_pose = 0.58
 damage = 43
 reach = 1.6
 width = 1.75
@@ -19,6 +23,10 @@ guard_damage = 32
 
 [sub_resource type="Resource" id="charged"]
 script = ExtResource("2")
+motion = 1
+animation = &"2H_Melee_Attack_Chop"
+contact_pose = 0.39
+finish_pose = 0.58
 damage = 61
 reach = 1.75
 width = 1.85
@@ -31,6 +39,10 @@ guard_damage = 40
 
 [sub_resource type="Resource" id="special"]
 script = ExtResource("2")
+motion = 1
+animation = &"2H_Melee_Attack_Chop"
+contact_pose = 0.39
+finish_pose = 0.58
 damage = 38
 reach = 1.7
 width = 1.55

@@ -5,3 +5,9 @@ O host executa a preparação, a janela ativa e a recuperação da arma equipada
 O bloqueio direcional reduz dano e consome stamina. Esgotar a stamina provoca quebra de guarda e atordoamento. A esquiva consome stamina, usa a direção de movimento ou mira e tem cooldown e invulnerabilidade parcial. O knockback usa o movimento com colisão do CharacterBody3D. Após morrer, o personagem reaparece no ponto do seu slot de entrada com vida e stamina cheias.
 
 Os valores ficam no Resource da arma equipada. Ataques carregados, parry e habilidades especiais estão no escopo da fase 03.
+
+## Animações e feedback
+
+A arma acompanha o encaixe da mão do rig KayKit. Cada AttackData define `animation`, `motion`, `contact_pose` e `finish_pose`. Os dois últimos valores são frações do clipe e delimitam as poses mostradas na janela ativa do host. Ajuste esses valores no Resource de cada arma para refinar o encaixe entre a pose, a silhueta do golpe e o rastro. Os tempos de acerto continuam em `windup`, `active` e `recovery`.
+
+Golpes normais, carregados e especiais têm rastros distintos. Acertos, bloqueios e aparos produzem faíscas. Com um objeto na mão, o clique esquerdo arremessa e o direito solta. Ataques de arma, especiais e bloqueio ficam indisponíveis enquanto o objeto estiver na mão.

@@ -5,6 +5,10 @@
 
 [sub_resource type="Resource" id="punch"]
 script = ExtResource("2")
+motion = 4
+animation = &"Unarmed_Melee_Attack_Punch_A"
+contact_pose = 0.28
+finish_pose = 0.5
 reach = 0.85
 width = 0.8
 damage = 17.0
@@ -15,6 +19,10 @@ recovery = 0.25
 
 [sub_resource type="Resource" id="heavy"]
 script = ExtResource("2")
+motion = 4
+animation = &"Unarmed_Melee_Attack_Punch_B"
+contact_pose = 0.29
+finish_pose = 0.55
 reach = 1.0
 width = 0.85
 damage = 26.0

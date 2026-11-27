@@ -2,7 +2,8 @@ class_name SteelCombat
 extends Node3D
 
 enum State { IDLE, WINDUP, ACTIVE, RECOVERY, BLOCKING, DODGING, STUNNED, KNOCKBACK, DEAD, CHARGING }
-enum Action { NONE, ATTACK, DODGE, SPECIAL, RELEASE_ATTACK, CANCEL_ATTACK }
+enum Action { NONE, ATTACK, DODGE, SPECIAL, RELEASE_ATTACK, CANCEL_ATTACK, PRESS_GUARD, RELEASE_GUARD }
+enum Feedback { NONE, HIT, GUARD, PARRY }
 
 const Rules = preload("res://resources/combat_rules.gd")
 const Catalog = preload("res://resources/weapons/catalog.gd")
@@ -26,6 +27,8 @@ var hitbox: Area3D
 var hurtbox: Area3D
 var hit_shape: CollisionShape3D
 var current_attack: Attack
+var feedback := Feedback.NONE
+var feedback_serial := 0
 var last_attacker: SteelCombat
 var last_push_source: SteelCombat
 var push_credit_remaining := 0.0
@@ -154,14 +157,18 @@ func receive_hit(direction: Vector3, attack: Attack, attacker: SteelCombat = nul
 		if attacker != null and parry_remaining > 0.0 and stamina >= rules.parry_cost:
 			stamina -= rules.parry_cost
 			parry_remaining = 0.0
+			_notify(Feedback.PARRY)
 			attacker._enter(State.STUNNED, rules.parry_stun)
 			return
 		stamina = maxf(0.0, stamina - attack.guard_damage)
 		if stamina > 0.0:
+			_notify(Feedback.GUARD)
 			damage *= 1.0 - weapon.block_efficiency
 		else:
+			_notify(Feedback.HIT)
 			_enter(State.STUNNED, rules.guard_break)
 	else:
+		_notify(Feedback.HIT)
 		forced_velocity = direction * attack.knockback
 		if attacker != null and not forced_velocity.is_zero_approx():
 			last_push_source = attacker
@@ -171,6 +178,19 @@ func receive_hit(direction: Vector3, attack: Attack, attacker: SteelCombat = nul
 	if health == 0.0:
 		last_attacker = attacker
 		_enter(State.DEAD, rules.respawn_delay)
+
+func _notify(kind: Feedback) -> void:
+	feedback = kind
+	feedback_serial += 1
+
+func visual_state() -> Vector4:
+	var variant := 0
+	if current_attack == weapon.charged:
+		variant = 1
+	elif current_attack != null and current_attack == weapon.special:
+		variant = 2
+	var clock := charge_time if state == State.CHARGING else remaining
+	return Vector4(clock, variant, feedback_serial, feedback)
 
 func fall() -> void:
 	if state != State.DEAD:
@@ -187,6 +207,7 @@ func reset() -> void:
 	last_attacker = null
 	last_push_source = null
 	push_credit_remaining = 0.0
+	current_attack = null
 	targets.clear()
 	_enter(State.IDLE)
 

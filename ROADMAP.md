@@ -51,8 +51,13 @@
 - [x] Validar os cinco modos com duas instâncias ENet em headless.
 - [ ] Balancear modos em partidas reais com quatro ou mais jogadores.
 
+## Fase 08 — Polimento
+
+- [x] Acoplar armas ao rig e sincronizar animação de combate, rastro e impacto.
+- [x] Usar os botões de ataque e defesa para arremessar e soltar enquanto carrega um objeto.
+- [ ] Polir áudio, música, configurações gráficas e balanceamento com jogadores.
+
 ## Próximas fases
 
 - [ ] Adicionar espada e escudo, martelo, adagas e arco após validar o combate com as três armas iniciais.
-- [ ] 08. Arte, animação, som e balanceamento.
 - [ ] 09. Exportação Linux e Windows, LAN e Hamachi.

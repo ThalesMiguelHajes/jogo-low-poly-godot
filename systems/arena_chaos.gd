@@ -260,13 +260,13 @@ func _tick_hazard(delta: float, players: Dictionary[int, Player]) -> void:
 func snapshot() -> Array:
 	var states: Array = []
 	for prop in props:
-		states.append([prop.global_transform, prop.carrier, prop.broken])
+		states.append([prop.global_transform, prop.carrier, prop.broken, prop.released_as_throw])
 	return [states, hazard.state, hazard.kind, hazard.position]
 
 func apply_snapshot(data: Array, snap: bool = false) -> void:
 	for index in range(props.size()):
 		var state: Array = data[0][index]
-		props[index].accept_snapshot(state[0], state[1], state[2], snap)
+		props[index].accept_snapshot(state[0], state[1], state[2], state[3], snap)
 	hazard.update_visual(data[1], data[2], data[3])
 
 func interpolate(delta: float, players: Dictionary[int, Player]) -> void:

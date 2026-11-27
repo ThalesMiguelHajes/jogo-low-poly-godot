@@ -22,3 +22,5 @@
 - Hub com telas de criação e entrada por IP, lobby dividido entre jogadores e configuração, prévia de arena e feedback de prontidão.
 - Team Deathmatch, King of the Hill, Capture the Flag, Duel e Tavern Brawl com regras autoritativas.
 - Preferência de equipe, fogo amigo, placares de equipe e indicadores de objetivos no HUD.
+- Arremesso no botão de ataque e soltura no botão de defesa enquanto carrega um objeto.
+- Armas presas ao rig, animações de golpe por fase, rastros e faíscas de impacto, bloqueio e parry.

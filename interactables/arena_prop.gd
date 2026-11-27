@@ -10,6 +10,7 @@ var data: Data
 var origin: Vector3
 var carrier := 0
 var thrower := 0
+var released_as_throw := false
 var flight_time := 0.0
 var broken := false
 var target_pose := Transform3D.IDENTITY
@@ -35,6 +36,7 @@ func _ready() -> void:
 func reset(simulate: bool, enabled: bool = true) -> void:
 	carrier = 0
 	thrower = 0
+	released_as_throw = false
 	flight_time = 0.0
 	incoming_velocity = Vector3.ZERO
 	linear_velocity = Vector3.ZERO
@@ -53,12 +55,14 @@ func show_available(enabled: bool, simulate: bool) -> void:
 func pick_up(id: int) -> void:
 	carrier = id
 	thrower = 0
+	released_as_throw = false
 	flight_time = 0.0
 	show_available(true, false)
 
 func release(at: Vector3, velocity: Vector3, source: int) -> void:
 	carrier = 0
 	thrower = source
+	released_as_throw = source != 0
 	flight_time = 2.0 if source != 0 else 0.0
 	global_transform = Transform3D(Basis.IDENTITY, at)
 	show_available(true, true)
@@ -77,11 +81,12 @@ func sample_motion(delta: float) -> void:
 func follow_carrier(body: Node3D) -> void:
 	global_transform = Transform3D(body.global_basis, body.global_position + Vector3.UP * 1.35 - body.global_basis.z * 0.85)
 
-func accept_snapshot(pose: Transform3D, owner_id: int, unavailable: bool, snap: bool) -> void:
+func accept_snapshot(pose: Transform3D, owner_id: int, unavailable: bool, was_thrown: bool, snap: bool) -> void:
 	if snap or owner_id != carrier or unavailable != broken:
 		global_transform = pose
 	target_pose = pose
 	carrier = owner_id
+	released_as_throw = was_thrown
 	show_available(not unavailable, false)
 
 func interpolate(delta: float) -> void:
