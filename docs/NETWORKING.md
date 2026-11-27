@@ -17,3 +17,5 @@ A versão 6 replica o identificador da arena no estado confiável do lobby. Cada
 Atualize os dois computadores para o mesmo commit. No host, clique em **Criar partida**. No cliente, digite o IPv4 exibido no lobby do host e a mesma porta UDP. Se houver vários endereços no lobby, escolha o do Wi-Fi ou Ethernet que conecta os dois computadores. No Windows, `ipconfig` mostra o IPv4 por adaptador. Use `127.0.0.1` somente para duas instâncias no mesmo computador.
 
 Se houver timeout, permita a entrada da porta UDP escolhida no firewall do host para a rede local. No Windows, use o perfil **Privado** para uma rede doméstica de confiança. Se o firewall estiver liberado e a conexão continuar falhando, verifique se algum computador está numa rede de convidados ou se o roteador está isolando os dispositivos.
+
+A versão 7 acrescenta preferência de equipe ao perfil e replica placar de equipe, dono da colina e estado das bandeiras. O host calcula esses objetivos por proximidade e estado dos jogadores. Os clientes desenham os marcadores e o HUD a partir do estado enviado pelo host.

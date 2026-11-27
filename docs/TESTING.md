@@ -17,3 +17,5 @@ Execute `bash tests/network.sh tests/chaos.gd` para validar configuração de ca
 Execute `bash tests/network.sh tests/arenas.gd` para validar piso e espaço livre nos spawns, piso nas posições de objetos e eventos, chamas em cadeia, alavanca, troca de arena entre os peers, eliminação por queda e respawn na arena correta. A amostra headless mede o trecho de script que atualiza oito personagens e oito objetos por arena. FPS, GPU e legibilidade visual exigem uma sessão gráfica.
 
 A conferência gráfica do hub usou duas janelas a 1152 × 720. O fluxo passou por criação, aba de configuração, entrada por IP, prontidão dos dois jogadores e início da partida pelo host.
+
+Execute `bash tests/network.sh tests/modes.gd` para validar os cinco modos novos. A suíte verifica balanceamento com preferências em conflito, fogo amigo, colina contestada e rotativa, roubo e devolução de bandeira, melhor de três encerrada na segunda vitória e substituição das armas por punhos na Taverna. O cliente confirma os resultados replicados. Cenas com mais de dois jogadores e a leitura visual dos objetivos ainda precisam de teste em partidas reais.

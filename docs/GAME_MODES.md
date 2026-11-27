@@ -1,8 +1,15 @@
 # Modos de partida
 
-O host inicia com pelo menos dois jogadores prontos. No lobby, ele escolhe modo, duração, vagas, limite de pontos para FFA e número de rodadas para LMS. Cada jogador pode editar apelido, cor e arma no lobby. O host escolhe a arena no lobby. Os mapas disponíveis aceitam os dois modos atuais.
+O host escolhe modo, arena, duração e vagas no lobby. A partida começa quando todos os jogadores estão prontos e o modo permite a quantidade presente. Nos modos em equipe, cada jogador pode escolher Azul, Vermelho ou Automática. O host respeita a preferência enquanto houver vaga e distribui os demais para manter as equipes equilibradas. O fogo amigo é opcional e eliminações de aliados não pontuam.
 
-- Free for All permite respawn. Uma eliminação dá um ponto a quem causou o golpe final. A partida termina ao alcançar o limite de pontos ou o limite de tempo. Empates no topo são exibidos no resultado.
-- Last Man Standing mantém o eliminado fora até a rodada seguinte. O último sobrevivente ganha um ponto. O tempo é por rodada. Se vários jogadores sobreviverem até o fim, a rodada termina empatada. O resultado final usa o total de rodadas vencidas.
+| Modo | Regras |
+|---|---|
+| Free for All | Cada eliminação vale um ponto. Há respawn. Vence quem alcançar o limite ou liderar no fim do tempo. |
+| Last Man Standing | O último sobrevivente vence a rodada. Quem cai espera a rodada seguinte. Várias pessoas vivas no fim do cronômetro empatam a rodada. |
+| Team Deathmatch | Azul e Vermelho somam pontos por eliminações de adversários. Há respawn. |
+| King of the Hill | Um jogador ganha um ponto por segundo de controle exclusivo da área. A área muda a cada 25 segundos. Eliminações não pontuam. |
+| Capture the Flag | Encoste na bandeira inimiga para pegar e leve à sua base com a bandeira aliada em casa. Na morte, a bandeira cai e retorna ao toque de um aliado ou após 14 segundos. Uma queda na lava devolve a bandeira à base. |
+| Duel | Exatamente dois jogadores em melhor de três ou cinco rodadas. Vence quem alcançar a maioria. O host pode desligar os eventos. |
+| Tavern Brawl | Apenas na Taverna. Use punhos, cadeiras e barris. Há respawn e as eliminações valem pontos. |
 
 O HUD mostra tempo e objetivo. Segure Tab para ver o placar. O host avança da tela de fim de rodada e pode retornar ao lobby após o resultado final.

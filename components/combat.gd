@@ -9,6 +9,8 @@ const Catalog = preload("res://resources/weapons/catalog.gd")
 const Attack = preload("res://resources/attack_data.gd")
 const HURT_LAYER := 4
 
+var team := -1
+var friendly_fire := false
 var rules: Rules = preload("res://resources/default_combat_rules.tres")
 var weapon: Catalog.Weapon = Catalog.ALL[0]
 var health: float
@@ -93,7 +95,7 @@ func tick(delta: float, blocking: bool, action: Action, move: Vector3, forward: 
 			else:
 				_start_attack(weapon.normal)
 			return
-		if action == Action.SPECIAL and special_wait == 0.0 and _start_attack(weapon.special):
+		if action == Action.SPECIAL and weapon.special != null and special_wait == 0.0 and _start_attack(weapon.special):
 			special_wait = weapon.special_cooldown
 			return
 	if blocking and state != State.BLOCKING:
@@ -143,6 +145,8 @@ func strike() -> void:
 			break
 
 func receive_hit(direction: Vector3, attack: Attack, attacker: SteelCombat = null) -> void:
+	if attacker != null and attacker != self and team >= 0 and team == attacker.team and not friendly_fire:
+		return
 	if state == State.DEAD or (state == State.DODGING and remaining > rules.dodge_duration - rules.dodge_invulnerability):
 		return
 	var damage := attack.damage

@@ -1,7 +1,7 @@
 extends CanvasLayer
 
-signal ready_changed(is_ready: bool, nickname: String, weapon_id: StringName, color_index: int)
-signal configure_requested(mode: int, duration: int, score_limit: int, rounds: int, max_players: int, chaos_level: int, hazards_enabled: bool, arena_id: StringName)
+signal ready_changed(is_ready: bool, nickname: String, weapon_id: StringName, color_index: int, team: int)
+signal configure_requested(mode: int, duration: int, score_limit: int, rounds: int, max_players: int, chaos_level: int, hazards_enabled: bool, arena_id: StringName, friendly_fire: bool)
 signal advance_requested
 signal leave_requested
 
@@ -26,6 +26,9 @@ var ready_box: CheckButton
 var loadout: GridContainer
 var weapon_choice: OptionButton
 var color_choice: OptionButton
+var color_label: Label
+var team_choice: OptionButton
+var team_label: Label
 var mode: OptionButton
 var duration: SpinBox
 var score_limit: SpinBox
@@ -33,6 +36,7 @@ var rounds: SpinBox
 var max_players: SpinBox
 var chaos: OptionButton
 var hazards: CheckButton
+var friendly_fire: CheckButton
 var map_choice: OptionButton
 var settings: GridContainer
 var advance_button: Button
@@ -111,13 +115,21 @@ func _ready() -> void:
 	for weapon in Catalog.ALL:
 		weapon_choice.add_item(weapon.display_name)
 	loadout.add_child(weapon_choice)
-	var color_label := Label.new()
+	color_label = Label.new()
 	color_label.text = "Cor"
 	loadout.add_child(color_label)
 	color_choice = OptionButton.new()
 	for color in COLOR_NAMES:
 		color_choice.add_item(color)
 	loadout.add_child(color_choice)
+	team_label = HubStyle.label("Equipe", 16)
+	loadout.add_child(team_label)
+	team_choice = OptionButton.new()
+	team_choice.add_item("Automática")
+	for side in Flow.TEAM_NAMES:
+		team_choice.add_item(side)
+	team_choice.item_selected.connect(func(_index: int) -> void: _send_profile())
+	loadout.add_child(team_choice)
 	weapon_choice.item_selected.connect(func(_index: int) -> void: _send_profile())
 	color_choice.item_selected.connect(func(_index: int) -> void: _send_profile())
 	ready_box = CheckButton.new()
@@ -136,8 +148,8 @@ func _ready() -> void:
 	settings.add_child(map_choice)
 	_setting_label("Modo")
 	mode = OptionButton.new()
-	mode.add_item("Free for All")
-	mode.add_item("Last Man Standing")
+	for name in Flow.MODE_NAMES:
+		mode.add_item(name)
 	mode.item_selected.connect(func(_index: int) -> void: _send_settings())
 	settings.add_child(mode)
 	duration = _number("Duração (min)", 1, 15)
@@ -154,6 +166,10 @@ func _ready() -> void:
 	hazards = CheckButton.new()
 	hazards.toggled.connect(func(_active: bool) -> void: _send_settings())
 	settings.add_child(hazards)
+	_setting_label("Fogo amigo")
+	friendly_fire = CheckButton.new()
+	friendly_fire.toggled.connect(func(_active: bool) -> void: _send_settings())
+	settings.add_child(friendly_fire)
 	column.add_child(HubStyle.rule())
 	start_hint = HubStyle.label("", 14, HubStyle.MUTED)
 	start_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -228,13 +244,16 @@ func render(view: Dictionary, local_id: int) -> void:
 	in_lobby = phase == Flow.Phase.LOBBY
 	is_host = local_id == 1
 	host_endpoint.visible = in_lobby and is_host
-	var last_man := int(view.mode) == Flow.Mode.LAST_MAN_STANDING
-	var mode_name := "Last Man Standing" if last_man else "Free for All"
+	var rounds_mode := Flow.round_mode(view.mode)
+	var duel: bool = view.mode == Flow.Mode.DUEL
+	var teams_mode := Flow.team_mode(view.mode)
+	var mode_name: String = Flow.MODE_NAMES[view.mode]
 	var ready_count := 0
 	for entry: Dictionary in view.players.values():
 		if entry.ready:
 			ready_count += 1
-	var can_start: bool = view.players.size() >= 2 and ready_count == view.players.size()
+	var valid_size: bool = view.players.size() == 2 if duel else view.players.size() >= 2
+	var can_start: bool = valid_size and ready_count == view.players.size()
 	_render_roster(view, local_id)
 	_select_page(viewing_options)
 	tabs.visible = in_lobby and is_host
@@ -250,7 +269,12 @@ func render(view: Dictionary, local_id: int) -> void:
 		map_choice.set_item_disabled(index, int(view.mode) not in Arenas.ALL[index].compatible_modes)
 	info.text += " · %d/%d" % [view.players.size(), view.max_players]
 	if in_lobby:
-		info.text += "\n%d rodadas" % view.rounds if last_man else "\n%d pontos para vencer" % view.score_limit
+		info.text += "\nMelhor de %d" % view.rounds if duel else (
+			"\n%d rodadas" % view.rounds if rounds_mode else "\n%d pontos para vencer" % view.score_limit)
+		if teams_mode:
+			info.text += "\nEquipes balanceadas · " + ("fogo amigo ativo" if view.friendly_fire else "fogo amigo desativado")
+		elif view.mode == Flow.Mode.TAVERN_BRAWL:
+			info.text += "\nPunhos e objetos da Taverna"
 		var event_setting := "eventos ativos" if view.hazards_enabled else "eventos desligados"
 		info.text += "\n%s · %s" % [CHAOS_NAMES[view.chaos_level], event_setting]
 	else:
@@ -258,13 +282,21 @@ func render(view: Dictionary, local_id: int) -> void:
 		for id: int in view.winners:
 			if view.players.has(id):
 				winner_names.append(view.players[id].nickname)
-		if winner_names.size() == 1:
+		if teams_mode:
+			info.text += "\nAzul %d × %d Vermelho" % [view.team_scores[0], view.team_scores[1]]
+			info.text += "\nVitória da equipe " + Flow.TEAM_NAMES[view.winning_team] if view.winning_team >= 0 else "\nEmpate"
+		elif winner_names.size() == 1:
 			info.text += "\nVencedor: " + winner_names[0]
 		else:
 			info.text += "\nEmpate" + (": " + ", ".join(winner_names) if not winner_names.is_empty() else "")
 	nickname.visible = in_lobby
 	loadout.visible = in_lobby
 	ready_box.visible = in_lobby
+	weapon_choice.disabled = view.mode == Flow.Mode.TAVERN_BRAWL
+	color_label.visible = not teams_mode
+	color_choice.visible = not teams_mode
+	team_label.visible = teams_mode
+	team_choice.visible = teams_mode
 	if view.players.has(local_id):
 		var me: Dictionary = view.players[local_id]
 		if not nickname.has_focus():
@@ -272,21 +304,28 @@ func render(view: Dictionary, local_id: int) -> void:
 		ready_box.set_pressed_no_signal(me.ready)
 		weapon_choice.select(Catalog.ALL.find(Catalog.find(me.weapon_id)))
 		color_choice.select(me.color)
+		team_choice.select(me.team_preference + 1)
 	mode.select(view.mode)
 	duration.set_value_no_signal(int(float(view.duration) / 60.0))
 	score_limit.set_value_no_signal(view.score_limit)
+	rounds.step = 2 if duel else 1
 	rounds.set_value_no_signal(view.rounds)
 	max_players.set_value_no_signal(view.max_players)
 	chaos.select(view.chaos_level)
 	hazards.set_pressed_no_signal(view.hazards_enabled)
-	score_limit.editable = not last_man
-	rounds.editable = last_man
+	friendly_fire.set_pressed_no_signal(view.friendly_fire)
+	friendly_fire.disabled = not teams_mode
+	score_limit.editable = not rounds_mode
+	rounds.editable = rounds_mode
+	max_players.editable = not duel
 	advance_button.visible = is_host
 	var actions := ["Iniciar partida", "", "Próxima rodada", "Voltar ao lobby"]
 	advance_button.text = actions[phase]
 	advance_button.disabled = in_lobby and not can_start
 	start_hint.visible = in_lobby
-	if view.players.size() < 2:
+	if duel and not valid_size:
+		start_hint.text = "Duel exige exatamente 2 jogadores."
+	elif view.players.size() < 2:
 		start_hint.text = "Aguardando pelo menos 2 jogadores."
 	elif not can_start:
 		start_hint.text = "%d de %d jogadores prontos." % [ready_count, view.players.size()]
@@ -322,7 +361,15 @@ func _render_roster(view: Dictionary, local_id: int) -> void:
 		name_line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		name_line.tooltip_text = display
 		player.add_child(name_line)
-		player.add_child(HubStyle.label(entry.weapon, 12, HubStyle.MUTED))
+		var details: String = entry.weapon
+		if view.mode == Flow.Mode.TAVERN_BRAWL:
+			details = "Punhos"
+		var team: int = view.teams.get(id, -1)
+		if team >= 0:
+			details += " · " + Flow.TEAM_NAMES[team]
+		elif in_lobby and Flow.team_mode(view.mode) and entry.team_preference >= 0:
+			details += " · Prefere " + Flow.TEAM_NAMES[entry.team_preference]
+		player.add_child(HubStyle.label(details, 12, HubStyle.MUTED))
 		var status := "Pronto" if entry.ready else "Aguardando"
 		if not in_lobby:
 			status = "%d pts" % view.scores.get(id, 0)
@@ -345,9 +392,9 @@ func _setting_label(label_text: String) -> void:
 func _send_profile() -> void:
 	if nickname.visible and panel.visible:
 		ready_changed.emit(ready_box.button_pressed, nickname.text,
-			Catalog.ALL[weapon_choice.selected].id, color_choice.selected)
+			Catalog.ALL[weapon_choice.selected].id, color_choice.selected, team_choice.selected - 1)
 
 func _send_settings() -> void:
-	if hazards != null:
+	if friendly_fire != null:
 		configure_requested.emit(mode.selected, int(duration.value) * 60, int(score_limit.value), int(rounds.value), int(max_players.value), chaos.selected, hazards.button_pressed,
-			Arenas.ALL[map_choice.selected].id)
+			Arenas.ALL[map_choice.selected].id, friendly_fire.button_pressed)

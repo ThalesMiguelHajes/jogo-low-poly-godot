@@ -1,0 +1,30 @@
+[gd_resource type="Resource" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://resources/weapon_data.gd" id="1"]
+[ext_resource type="Script" path="res://resources/attack_data.gd" id="2"]
+
+[sub_resource type="Resource" id="punch"]
+script = ExtResource("2")
+reach = 0.85
+width = 0.8
+damage = 17.0
+knockback = 4.0
+stamina_cost = 11.0
+windup = 0.13
+recovery = 0.25
+
+[sub_resource type="Resource" id="heavy"]
+script = ExtResource("2")
+reach = 1.0
+width = 0.85
+damage = 26.0
+knockback = 6.0
+stamina_cost = 20.0
+
+[resource]
+script = ExtResource("1")
+id = &"unarmed"
+display_name = "Punhos"
+description = "Ataques de curto alcance. Use os objetos da taverna."
+normal = SubResource("punch")
+charged = SubResource("heavy")

@@ -44,9 +44,15 @@
 - [x] Validar os pontos de spawn e medir a simulação headless de oito jogadores por arena.
 - [ ] Conferir rotas, legibilidade e desempenho gráfico em partidas reais.
 
+## Fase 07
+
+- [x] Adicionar Team Deathmatch, King of the Hill, Capture the Flag, Duel e Tavern Brawl.
+- [x] Integrar regras, equipes, objetivos e placar ao lobby e ao HUD.
+- [x] Validar os cinco modos com duas instâncias ENet em headless.
+- [ ] Balancear modos em partidas reais com quatro ou mais jogadores.
+
 ## Próximas fases
 
 - [ ] Adicionar espada e escudo, martelo, adagas e arco após validar o combate com as três armas iniciais.
-- [ ] 07. Modos adicionais.
 - [ ] 08. Arte, animação, som e balanceamento.
 - [ ] 09. Exportação Linux e Windows, LAN e Hamachi.

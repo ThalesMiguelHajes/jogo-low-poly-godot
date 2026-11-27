@@ -87,6 +87,8 @@ func equip(selected: Catalog.Weapon, color: Color) -> void:
 func _show_weapon() -> void:
 	for attachment in weapon_socket.get_children():
 		attachment.queue_free()
+	if weapon == Catalog.UNARMED:
+		return
 	if weapon.model != null:
 		var model := weapon.model.instantiate() as Node3D
 		model.rotation.x = -PI * 0.5
@@ -178,7 +180,8 @@ func _process(delta: float) -> void:
 	var clip := "Running_A" if moved else "Idle"
 	match combat.state:
 		Combat.State.CHARGING, Combat.State.WINDUP: clip = "2H_Melee_Idle"
-		Combat.State.ACTIVE, Combat.State.RECOVERY: clip = "2H_Melee_Attack_Slice"
+		Combat.State.ACTIVE, Combat.State.RECOVERY:
+			clip = "Unarmed_Melee_Attack_Punch_A" if weapon == Catalog.UNARMED else "2H_Melee_Attack_Slice"
 		Combat.State.BLOCKING: clip = "Blocking"
 		Combat.State.DODGING: clip = "Dodge_Forward"
 		Combat.State.STUNNED, Combat.State.KNOCKBACK: clip = "Hit_A"

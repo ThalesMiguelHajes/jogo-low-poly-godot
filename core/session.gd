@@ -6,7 +6,8 @@ const Catalog = preload("res://resources/weapons/catalog.gd")
 const Flow = preload("res://systems/match_flow.gd")
 const Lobby = preload("res://ui/lobby.gd")
 const Chaos = preload("res://systems/arena_chaos.gd")
-const PROTOCOL_VERSION := 6
+const Objectives = preload("res://systems/match_objectives.gd")
+const PROTOCOL_VERSION := 7
 const Arenas = preload("res://resources/arenas/catalog.gd")
 const Blockout = preload("res://maps/arena_blockout.gd")
 const Player = preload("res://entities/player.gd")
@@ -25,6 +26,7 @@ var match_sync := 0.0
 var world_revision := 0
 var lobby: Lobby
 var chaos: Chaos
+var objectives: Objectives
 var current_arena: ArenaData
 var arena_node: Node3D
 var player_slots: Dictionary[int, int] = {}
@@ -47,6 +49,8 @@ func _ready() -> void:
 	chaos = Chaos.new()
 	chaos.arena = Arenas.ALL[0]
 	add_child(chaos)
+	objectives = Objectives.new()
+	add_child(objectives)
 	_set_arena(Arenas.ALL[0])
 	preview = Camera3D.new()
 	preview.position = Vector3(0, 16, 12.6)
@@ -203,22 +207,22 @@ func _add_profile(id: int) -> void:
 	profiles[id] = {
 		"nickname": "Jogador %d" % (slots[id] + 1),
 		"weapon": Catalog.find(equipment[id]).display_name,
-		"weapon_id": equipment[id], "color": slots[id],
+		"weapon_id": equipment[id], "color": slots[id], "team_preference": -1,
 		"ready": false,
 	}
 
-func _send_profile(ready: bool, nickname: String, weapon_id: StringName = &"", color: int = -1) -> void:
+func _send_profile(ready: bool, nickname: String, weapon_id: StringName = &"", color: int = -1, team: int = -2) -> void:
 	if local_id == 1:
-		_set_profile(1, ready, nickname, weapon_id, color)
+		_set_profile(1, ready, nickname, weapon_id, color, team)
 	elif local_id > 1:
-		_profile_intent.rpc_id(1, ready, nickname, weapon_id, color)
+		_profile_intent.rpc_id(1, ready, nickname, weapon_id, color, team)
 
 @rpc("any_peer", "call_remote", "reliable")
-func _profile_intent(ready: bool, nickname: String, weapon_id: StringName, color: int) -> void:
+func _profile_intent(ready: bool, nickname: String, weapon_id: StringName, color: int, team: int) -> void:
 	if local_id == 1:
-		_set_profile(multiplayer.get_remote_sender_id(), ready, nickname, weapon_id, color)
+		_set_profile(multiplayer.get_remote_sender_id(), ready, nickname, weapon_id, color, team)
 
-func _set_profile(id: int, ready: bool, nickname: String, weapon_id: StringName, color: int) -> void:
+func _set_profile(id: int, ready: bool, nickname: String, weapon_id: StringName, color: int, team: int) -> void:
 	if flow.phase != Flow.Phase.LOBBY or not profiles.has(id):
 		return
 	nickname = nickname.left(20).replace("\n", " ").replace("\r", " ").replace("\t", " ").strip_edges()
@@ -231,17 +235,20 @@ func _set_profile(id: int, ready: bool, nickname: String, weapon_id: StringName,
 		equipment[id] = selected.id
 	if color >= 0 and color < COLORS.size():
 		profiles[id].color = color
+	if team >= -1 and team <= 1:
+		profiles[id].team_preference = team
 	_publish_match()
 
 func _configure(mode: int, duration: int, score_limit: int, rounds: int, max_players: int = 8,
-		level: int = Chaos.Level.NORMAL, hazards_enabled: bool = true, arena_id: StringName = &"courtyard") -> void:
+		level: int = Chaos.Level.NORMAL, hazards_enabled: bool = true, arena_id: StringName = &"courtyard", friendly_fire: bool = false) -> void:
 	if local_id != 1 or flow.phase != Flow.Phase.LOBBY:
 		return
-	flow.mode = Flow.Mode.LAST_MAN_STANDING if mode == Flow.Mode.LAST_MAN_STANDING else Flow.Mode.FREE_FOR_ALL
+	flow.mode = clampi(mode, Flow.Mode.FREE_FOR_ALL, Flow.Mode.TAVERN_BRAWL) as Flow.Mode
 	flow.duration = clampi(duration, 60, 900)
 	flow.score_limit = clampi(score_limit, 1, 50)
-	flow.rounds = clampi(rounds, 1, 9)
-	flow.max_players = clampi(max_players, maxi(2, profiles.size()), COLORS.size())
+	flow.rounds = (3 if rounds < 5 else 5) if flow.mode == Flow.Mode.DUEL else clampi(rounds, 1, 9)
+	flow.max_players = 2 if flow.mode == Flow.Mode.DUEL else clampi(max_players, maxi(2, profiles.size()), COLORS.size())
+	flow.friendly_fire = friendly_fire
 	flow.chaos_level = clampi(level, Chaos.Level.LOW, Chaos.Level.ABSOLUTE)
 	flow.hazards_enabled = hazards_enabled
 	var selected := Arenas.find(arena_id)
@@ -255,12 +262,15 @@ func _advance() -> void:
 		return
 	match flow.phase:
 		Flow.Phase.LOBBY:
-			if profiles.size() < 2:
+			if not flow.can_start(profiles.size()):
 				return
 			for profile in profiles.values():
 				if not profile.ready:
 					return
-			flow.start(profiles.keys())
+			var preferences := {}
+			for id in profiles:
+				preferences[id] = profiles[id].team_preference
+			flow.start(profiles.keys(), preferences)
 			_reset_round_players()
 		Flow.Phase.ROUND_RESULT:
 			if profiles.size() < 2:
@@ -282,7 +292,18 @@ func _reset_round_players() -> void:
 	world_revision += 1
 	chaos.reset(flow.chaos_level, flow.hazards_enabled, true)
 	observed_dead.clear()
-	for body in players.values():
+	objectives.reset(current_arena)
+	var spawn_order: Array = range(current_arena.spawn_points.size())
+	spawn_order.sort_custom(func(a: int, b: int) -> bool: return current_arena.spawn_points[a].x < current_arena.spawn_points[b].x)
+	var team_positions := [0, spawn_order.size() - 1]
+	for id in players:
+		var slot := player_slots[id]
+		if flow.teams.has(id):
+			var team := flow.teams[id]
+			slot = spawn_order[team_positions[team]]
+			team_positions[team] += 1 if team == 0 else -1
+		var body := players[id]
+		body.spawn_point = current_arena.spawn_points[slot]
 		body.reset_for_spawn()
 
 func _update_match(delta: float) -> void:
@@ -301,11 +322,12 @@ func _update_match(delta: float) -> void:
 					break
 			flow.record_death(id, scorer)
 			changed = true
+	var objective_changed := objectives.tick(delta, flow, current_arena, players)
 	var ended := flow.tick(delta)
 	if ended:
 		chaos.finish()
 	match_sync += delta
-	if changed or ended or match_sync >= 1.0:
+	if changed or objective_changed or ended or match_sync >= 1.0:
 		match_sync = 0.0
 		_publish_match(ended)
 
@@ -315,6 +337,9 @@ func _publish_match(include_states: bool = false) -> void:
 		"score_limit": flow.score_limit, "max_players": flow.max_players, "rounds": flow.rounds, "round_number": flow.round_number,
 		"arena_id": flow.arena_id, "remaining": ceili(flow.remaining), "players": profiles.duplicate(true),
 		"scores": flow.scores.duplicate(), "winners": flow.winners.duplicate(),
+		"teams": flow.teams.duplicate() if flow.phase != Flow.Phase.LOBBY else {},
+		"team_scores": flow.team_scores.duplicate(), "winning_team": flow.winning_team,
+		"friendly_fire": flow.friendly_fire, "objectives": objectives.view(),
 		"chaos_level": flow.chaos_level, "hazards_enabled": flow.hazards_enabled, "world_revision": world_revision,
 	}
 	if include_states:
@@ -337,7 +362,15 @@ func _receive_match(view: Dictionary) -> void:
 	for id in players:
 		if view.players.has(id):
 			var profile: Dictionary = view.players[id]
-			players[id].equip(Catalog.find(profile.weapon_id), COLORS[profile.color])
+			var body := players[id]
+			var team: int = view.teams.get(id, -1)
+			var color: Color = Flow.TEAM_COLORS[team] if team >= 0 else COLORS[profile.color]
+			var weapon := Catalog.find(profile.weapon_id)
+			if view.phase != Flow.Phase.LOBBY and view.mode == Flow.Mode.TAVERN_BRAWL:
+				weapon = Catalog.UNARMED
+			body.equip(weapon, color)
+			body.combat.team = team
+			body.combat.friendly_fire = view.friendly_fire
 	var in_play := _in_match()
 	if in_play and camera != null:
 		camera.make_current()
@@ -345,6 +378,7 @@ func _receive_match(view: Dictionary) -> void:
 		preview.make_current()
 		menu.panel.hide()
 		hud.panel.hide()
+	objectives.present(view, players)
 	lobby.render(view, local_id)
 
 func _in_match() -> bool:
@@ -384,7 +418,7 @@ func _physics_process(delta: float) -> void:
 				if players[id].attack_held:
 					_queue_action(id, Combat.Action.CANCEL_ATTACK)
 			var body := players[id]
-			body.simulate(delta, flow.mode == Flow.Mode.FREE_FOR_ALL)
+			body.simulate(delta, not Flow.round_mode(flow.mode))
 			if body.position.y < current_arena.fall_height:
 				body.combat.fall()
 		for body in players.values():
@@ -399,6 +433,7 @@ func _physics_process(delta: float) -> void:
 		for body in players.values():
 			body.interpolate(delta)
 		chaos.interpolate(delta, players)
+	objectives.present(match_view, players)
 	var prop := chaos.carried_by(local_id)
 	var carried := prop.data.display_name if prop != null else ""
 	var notice := ""
@@ -406,7 +441,7 @@ func _physics_process(delta: float) -> void:
 		var hazard_name := "espinhos" if chaos.hazard.kind == 0 else "chamas"
 		notice = ("Cuidado: %s prestes a surgir" if chaos.hazard.state == Chaos.Hazard.State.WARNING
 			else "Perigo: %s") % hazard_name
-	hud.update_values(local.combat, match_view, playing and _in_match(),
+	hud.update_values(local.combat, match_view, local_id, playing and _in_match(),
 		Input.is_action_pressed("scoreboard"), carried, notice, chaos.near_lever(local.position) and match_view.hazards_enabled)
 
 func _send_interaction(action: Chaos.Action) -> void:
@@ -511,6 +546,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _peer_left(id: int) -> void:
 	if local_id == 1 and slots.erase(id):
+		if players.has(id):
+			objectives.drop_carrier(id, players[id].position)
 		input_at.erase(id)
 		equipment.erase(id)
 		profiles.erase(id)
@@ -551,6 +588,7 @@ func _reset(message: String) -> void:
 	observed_dead.clear()
 	match_view.clear()
 	flow = Flow.new()
+	objectives.hide()
 	_set_arena(Arenas.ALL[0])
 	chaos.reset(Chaos.Level.NORMAL, false, false)
 	match_sync = 0.0

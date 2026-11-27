@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Weapon = preload("res://resources/weapon_data.gd")
+const UNARMED: Weapon = preload("res://resources/weapons/unarmed.tres")
 const ALL: Array[Weapon] = [
 	preload("res://resources/weapons/longsword.tres"),
 	preload("res://resources/weapons/axe.tres"),
