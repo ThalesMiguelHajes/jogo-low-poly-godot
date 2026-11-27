@@ -1,0 +1,93 @@
+extends SceneTree
+
+const Session = preload("res://core/session.gd")
+const MAIN = preload("res://main.tscn")
+
+var session: Session
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	var port := int(args[1])
+	session = MAIN.instantiate()
+	root.add_child(session)
+	if args[0] == "host":
+		await _host(port)
+	else:
+		await _client(port)
+
+func _host(port: int) -> void:
+	session.host(port)
+	if not _check(session.local_id == 1, "host could not bind"):
+		return
+	print("HOST_READY")
+	if not await _until(func() -> bool: return session.players.size() == 2, "client spawn"):
+		return
+	var remote: int = session.players.keys()[1]
+	var origin: Vector3 = session.players[remote].position
+	var own_origin: Vector3 = session.players[1].position
+	Input.action_press("move_up")
+	if not await _until(func() -> bool: return session.players[remote].position.x > origin.x + 1.0, "remote WASD on authority"):
+		return
+	Input.action_release("move_up")
+	if not _check(session.players[1].position.z < own_origin.z - 0.5, "host WASD"):
+		return
+	if not await _until(func() -> bool: return session.players.size() == 1, "client despawn"):
+		return
+	if not await _until(func() -> bool: return session.players.size() == 2, "client reconnect"):
+		return
+	await create_timer(0.5).timeout
+	session._leave()
+	if not _check(session.players.is_empty() and session.camera == null, "host cleanup"):
+		return
+	print("HOST_PASS")
+	await create_timer(0.5).timeout
+	quit()
+
+func _client(port: int) -> void:
+	session.join("invalid", port)
+	if not _check(session.network == null, "invalid IP accepted"):
+		return
+	session.join("127.0.0.1", port)
+	if not await _until(func() -> bool: return session.players.size() == 2, "roster"):
+		return
+	var player := session.players[session.local_id]
+	if not _check(session.camera.target == player and root.get_camera_3d() == session.camera, "local camera"):
+		return
+	var right := player.global_position + Vector3.RIGHT * 3.0
+	var right_screen := session.camera.unproject_position(right)
+	if not _check(absf(session.camera.aim_at(right_screen, 0.0) + PI / 2.0) < 0.01, "mouse projection"):
+		return
+	var own_origin: Vector3 = player.position
+	var host_origin: Vector3 = session.players[1].position
+	Input.action_press("move_right")
+	if not await _until(func() -> bool:
+		return player.position.x > own_origin.x + 1.5 and session.players[1].position.z < host_origin.z - 0.5,
+		"authority snapshots for both peers"):
+		return
+	Input.action_release("move_right")
+	session._leave()
+	if not _check(session.players.is_empty() and root.get_camera_3d() == session.preview, "client cleanup"):
+		return
+	await create_timer(0.3).timeout
+	session.join("127.0.0.1", port)
+	if not await _until(func() -> bool: return session.players.size() == 2, "roster after reconnect"):
+		return
+	if not await _until(func() -> bool: return session.local_id == 0 and session.menu.panel.visible, "host disconnect"):
+		return
+	print("CLIENT_PASS")
+	quit()
+
+func _until(condition: Callable, label: String) -> bool:
+	var deadline := Time.get_ticks_msec() + 5000
+	while not condition.call() and Time.get_ticks_msec() < deadline:
+		await physics_frame
+	return _check(condition.call(), label)
+
+func _check(result: bool, label: String) -> bool:
+	if not result:
+		push_error("Network test failed: " + label)
+		quit(1)
+	return result
