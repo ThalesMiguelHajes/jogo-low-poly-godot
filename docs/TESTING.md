@@ -5,3 +5,5 @@ Importe o projeto com `godot --headless --editor --import --path .`. Execute `ba
 O teste automatizado cobre entrada com IP inválido, spawn inicial, câmera local, projeção da mira, movimento de ambos os peers, snapshots, despawn, reconexão e retorno ao menu após saída do host. A renderização e o uso de mouse e teclado em janelas reais precisam de validação em uma sessão gráfica. LAN e Hamachi ficam para a fase de distribuição.
 
 Execute `bash tests/network.sh tests/combat.gd` para o teste de combate. Ele verifica bloqueio frontal e traseiro, quebra de guarda, custo e cooldown da esquiva, ataque enviado pelo cliente, dano único por golpe, knockback, stamina replicada, morte e respawn com vida restaurada.
+
+A suíte de rede também verifica a seleção replicada de armas diferentes, o cooldown e o avanço da lança. A suíte de combate diferencia clique curto de golpe carregado e verifica parry, quebra de guarda pelo machado e cooldown do giro. Alcance percebido e feedback visual requerem teste em duas janelas.

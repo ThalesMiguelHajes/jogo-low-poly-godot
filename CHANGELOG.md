@@ -9,3 +9,5 @@
 - Espada longa com preparação, janela ativa e recuperação.
 - Vida, stamina, bloqueio direcional, quebra de guarda, esquiva, knockback e respawn.
 - HUD local e replicação autoritativa de combate.
+- Seleção sincronizada de espada longa, machado de guerra e lança.
+- Ataques carregados, parry e habilidades especiais com cooldown por arma.

@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const Catalog = preload("res://resources/weapons/catalog.gd")
+
 signal host_requested(port: int)
 signal join_requested(address: String, port: int)
 signal leave_requested
@@ -12,6 +14,7 @@ var host_button: Button
 var join_button: Button
 var leave_button: Button
 var status: Label
+var weapon_selection: OptionButton
 
 func _ready() -> void:
 	panel = PanelContainer.new()
@@ -48,6 +51,15 @@ func _ready() -> void:
 	port_row.add_child(port)
 	column.add_child(port_row)
 
+	var weapon_label := Label.new()
+	weapon_label.text = "Arma"
+	column.add_child(weapon_label)
+	weapon_selection = OptionButton.new()
+	for weapon in Catalog.ALL:
+		weapon_selection.add_item(weapon.display_name)
+		weapon_selection.get_popup().set_item_tooltip(weapon_selection.item_count - 1, weapon.description)
+	column.add_child(weapon_selection)
+
 	host_button = Button.new()
 	host_button.text = "Criar partida"
 	host_button.pressed.connect(func() -> void: host_requested.emit(int(port.value)))
@@ -66,10 +78,14 @@ func _ready() -> void:
 	column.add_child(status)
 	show_menu("")
 
+func selected_weapon() -> StringName:
+	return Catalog.ALL[weapon_selection.selected].id
+
 func show_menu(message: String, connecting: bool = false) -> void:
 	panel.show()
 	address.editable = not connecting
 	port.editable = not connecting
+	weapon_selection.disabled = connecting
 	host_button.disabled = connecting
 	join_button.disabled = connecting
 	leave_button.visible = connecting

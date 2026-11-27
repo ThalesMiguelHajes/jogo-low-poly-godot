@@ -15,8 +15,16 @@
 - [x] Testar bloqueio direcional, esquiva, knockback, morte e respawn em headless.
 - [ ] Conferir feedback visual, controles e leitura do alcance em duas janelas.
 
+## Fase 03
+
+- [x] Configurar espada longa, machado e lança com WeaponData e AttackData.
+- [x] Implementar seleção de arma, ataques carregados, parry e três especiais.
+- [x] Validar combate e seleção replicada em headless.
+- [ ] Conferir alcance, ritmo e feedback dos três especiais em duas janelas.
+
 ## Próximas fases
-- [ ] 03. Resources de armas, machado, lança e ações avançadas.
+
+- [ ] Adicionar espada e escudo, martelo, adagas e arco após validar o combate com as três armas iniciais.
 - [ ] 04. Lobby, FFA e LMS com pontuação e HUD.
 - [ ] 05. Objetos, arremessos e níveis de caos.
 - [ ] 06. Blockout dos cinco mapas e testes de desempenho.

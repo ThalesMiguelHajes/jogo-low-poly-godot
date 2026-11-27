@@ -2,7 +2,8 @@ extends Node3D
 
 const Combat = preload("res://components/combat.gd")
 const CombatHUD = preload("res://ui/combat_hud.gd")
-const PROTOCOL_VERSION := 2
+const Catalog = preload("res://resources/weapons/catalog.gd")
+const PROTOCOL_VERSION := 3
 const Arena = preload("res://maps/test_arena.gd")
 const Player = preload("res://entities/player.gd")
 const LocalView = preload("res://entities/local_view.gd")
@@ -14,6 +15,8 @@ const COLORS: Array[Color] = [
 
 var players: Dictionary[int, Player] = {}
 var slots: Dictionary[int, int] = {}
+var equipment: Dictionary[int, StringName] = {}
+var requested_weapon: StringName
 var input_at: Dictionary[int, int] = {}
 var local_id := 0
 var network: ENetMultiplayerPeer
@@ -57,7 +60,8 @@ func host(port: int) -> void:
 	multiplayer.multiplayer_peer = network
 	local_id = 1
 	slots[1] = 0
-	_apply_roster(slots, _positions())
+	equipment[1] = menu.selected_weapon()
+	_apply_roster(slots, _positions(), equipment)
 
 func join(address: String, port: int) -> void:
 	if network != null:
@@ -72,15 +76,16 @@ func join(address: String, port: int) -> void:
 		return
 	network = peer
 	multiplayer.multiplayer_peer = network
+	requested_weapon = menu.selected_weapon()
 	connect_deadline = Time.get_ticks_msec() + 6000
 	menu.show_menu("Conectando…", true)
 
 func _connected() -> void:
 	local_id = multiplayer.get_unique_id()
-	_register.rpc_id(1, PROTOCOL_VERSION)
+	_register.rpc_id(1, PROTOCOL_VERSION, requested_weapon)
 
 @rpc("any_peer", "call_remote", "reliable")
-func _register(version: int) -> void:
+func _register(version: int, weapon_id: StringName) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	if local_id != 1 or id <= 1 or slots.has(id):
 		return
@@ -90,13 +95,14 @@ func _register(version: int) -> void:
 	for slot in range(COLORS.size()):
 		if not slots.values().has(slot):
 			slots[id] = slot
+			equipment[id] = Catalog.find(weapon_id).id
 			_publish_roster()
 			return
 
 func _publish_roster() -> void:
 	var positions := _positions()
-	_apply_roster(slots, positions)
-	_receive_roster.rpc(slots, positions)
+	_apply_roster(slots, positions, equipment)
+	_receive_roster.rpc(slots, positions, equipment)
 
 func _positions() -> Dictionary:
 	var positions := {}
@@ -105,10 +111,10 @@ func _positions() -> Dictionary:
 	return positions
 
 @rpc("authority", "call_remote", "reliable")
-func _receive_roster(roster: Dictionary, positions: Dictionary) -> void:
-	_apply_roster(roster, positions)
+func _receive_roster(roster: Dictionary, positions: Dictionary, weapons: Dictionary) -> void:
+	_apply_roster(roster, positions, weapons)
 
-func _apply_roster(roster: Dictionary, positions: Dictionary) -> void:
+func _apply_roster(roster: Dictionary, positions: Dictionary, weapons: Dictionary) -> void:
 	for id in players.keys():
 		if not roster.has(id):
 			players[id].queue_free()
@@ -118,6 +124,7 @@ func _apply_roster(roster: Dictionary, positions: Dictionary) -> void:
 			continue
 		var body := Player.new()
 		body.tint = COLORS[roster[id]]
+		body.weapon = Catalog.find(weapons[id])
 		body.spawn_point = Arena.SPAWNS[roster[id]]
 		body.position = positions[id]
 		body.target_position = body.position
@@ -143,14 +150,20 @@ func _physics_process(delta: float) -> void:
 	if playing:
 		if Input.is_action_just_pressed("dodge"):
 			_send_action(Combat.Action.DODGE)
+		elif Input.is_action_just_pressed("special"):
+			_send_action(Combat.Action.SPECIAL)
 		elif Input.is_action_just_pressed("attack"):
 			_send_action(Combat.Action.ATTACK)
+		if Input.is_action_just_released("attack"):
+			_send_action(Combat.Action.RELEASE_ATTACK)
 	if local_id == 1:
 		var now := Time.get_ticks_msec()
 		for id in players:
 			if id != 1 and now - input_at.get(id, 0) > 350:
 				players[id].desired_move = Vector2.ZERO
 				players[id].desired_block = false
+				if players[id].attack_held:
+					_queue_action(id, Combat.Action.CANCEL_ATTACK)
 			players[id].simulate(delta)
 		for body in players.values():
 			body.combat.strike()
@@ -162,13 +175,13 @@ func _physics_process(delta: float) -> void:
 				states[id] = [
 					body.position, body.rotation.y,
 					Vector4(body.combat.health, body.combat.stamina, body.combat.state, body.respawn_count),
+					body.combat.special_wait, body.spinning,
 				]
 			_snapshot.rpc(states)
 	else:
 		for body in players.values():
 			body.interpolate(delta)
-	hud.update_values(local.combat.health, local.combat.rules.max_health,
-		local.combat.stamina, local.combat.rules.max_stamina, playing)
+	hud.update_values(local.combat, playing)
 
 func _send_action(action: Combat.Action) -> void:
 	if local_id == 1:
@@ -182,9 +195,23 @@ func _combat_intent(action: int) -> void:
 		_queue_action(multiplayer.get_remote_sender_id(), action)
 
 func _queue_action(id: int, action: int) -> void:
-	if players.has(id) and players[id].queued_action == Combat.Action.NONE:
-		if action == Combat.Action.ATTACK or action == Combat.Action.DODGE:
-			players[id].queued_action = action as Combat.Action
+	if not players.has(id):
+		return
+	var player := players[id]
+	match action:
+		Combat.Action.RELEASE_ATTACK:
+			player.attack_held = false
+		Combat.Action.CANCEL_ATTACK:
+			player.attack_held = false
+			player.cancel_charge = true
+		Combat.Action.ATTACK:
+			if not player.attack_held and player.queued_action == Combat.Action.NONE \
+					and player.combat.state != Combat.State.CHARGING:
+				player.attack_held = true
+				player.queued_action = Combat.Action.ATTACK
+		Combat.Action.DODGE, Combat.Action.SPECIAL:
+			if player.queued_action == Combat.Action.NONE:
+				player.queued_action = action as Combat.Action
 
 func _send_local_input(direction: Vector2, yaw: float, blocking: bool) -> void:
 	if local_id == 1:
@@ -210,19 +237,21 @@ func _snapshot(states: Dictionary) -> void:
 	for id in states:
 		if players.has(id):
 			var state: Array = states[id]
-			players[id].apply_snapshot(state[0], state[1], state[2])
+			players[id].apply_snapshot(state[0], state[1], state[2], state[3], state[4])
 
 func _unhandled_input(event: InputEvent) -> void:
 	if camera != null and event.is_action_pressed("pause"):
 		if menu.panel.visible:
 			menu.panel.hide()
 		else:
+			_send_action(Combat.Action.CANCEL_ATTACK)
 			menu.show_menu("Partida em andamento", true)
 		get_viewport().set_input_as_handled()
 
 func _peer_left(id: int) -> void:
 	if local_id == 1 and slots.erase(id):
 		input_at.erase(id)
+		equipment.erase(id)
 		_publish_roster()
 
 func _leave() -> void:
@@ -250,6 +279,7 @@ func _reset(message: String) -> void:
 		body.queue_free()
 	players.clear()
 	slots.clear()
+	equipment.clear()
 	input_at.clear()
 	hud.panel.hide()
 	menu.show_menu(message)

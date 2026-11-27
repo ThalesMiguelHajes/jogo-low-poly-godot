@@ -1,21 +1,29 @@
 class_name SteelCombat
 extends Node3D
 
-enum State { IDLE, WINDUP, ACTIVE, RECOVERY, BLOCKING, DODGING, STUNNED, KNOCKBACK, DEAD }
-enum Action { NONE, ATTACK, DODGE }
+enum State { IDLE, WINDUP, ACTIVE, RECOVERY, BLOCKING, DODGING, STUNNED, KNOCKBACK, DEAD, CHARGING }
+enum Action { NONE, ATTACK, DODGE, SPECIAL, RELEASE_ATTACK, CANCEL_ATTACK }
 
 const Rules = preload("res://resources/combat_rules.gd")
+const Catalog = preload("res://resources/weapons/catalog.gd")
+const Attack = preload("res://resources/attack_data.gd")
 const HURT_LAYER := 4
 
-var rules: Rules = preload("res://resources/longsword_rules.tres")
+var rules: Rules = preload("res://resources/default_combat_rules.tres")
+var weapon: Catalog.Weapon = Catalog.ALL[0]
 var health: float
 var stamina: float
 var state := State.IDLE
 var remaining := 0.0
 var dodge_wait := 0.0
+var special_wait := 0.0
+var parry_remaining := 0.0
+var charge_time := 0.0
 var forced_velocity := Vector3.ZERO
 var hitbox: Area3D
 var hurtbox: Area3D
+var hit_shape: CollisionShape3D
+var current_attack: Attack
 var targets: Dictionary[int, bool] = {}
 
 func _ready() -> void:
@@ -29,23 +37,39 @@ func _ready() -> void:
 	var capsule := CapsuleShape3D.new()
 	capsule.height = 1.55
 	capsule.radius = 0.43
-	_add_shape(hurtbox, capsule, Vector3.UP * 0.775)
+	var hurt_shape := CollisionShape3D.new()
+	hurt_shape.shape = capsule
+	hurt_shape.position = Vector3.UP * 0.775
+	hurtbox.add_child(hurt_shape)
+	add_child(hurtbox)
 
 	hitbox = Area3D.new()
 	hitbox.collision_layer = 0
 	hitbox.collision_mask = HURT_LAYER
 	hitbox.monitorable = false
-	var box := BoxShape3D.new()
-	box.size = Vector3(rules.sword_width, 1.2, rules.sword_reach)
-	_add_shape(hitbox, box, Vector3(0, 0.8, -rules.sword_reach * 0.5))
+	hit_shape = CollisionShape3D.new()
+	hitbox.add_child(hit_shape)
+	add_child(hitbox)
 
-func tick(delta: float, blocking: bool, action: Action, move: Vector3, forward: Vector3) -> void:
+func tick(delta: float, blocking: bool, action: Action, move: Vector3, forward: Vector3,
+		attack_held: bool = false, cancel_charge: bool = false) -> void:
 	dodge_wait = maxf(0.0, dodge_wait - delta)
+	special_wait = maxf(0.0, special_wait - delta)
+	parry_remaining = maxf(0.0, parry_remaining - delta)
 	remaining = maxf(0.0, remaining - delta)
+	if state == State.CHARGING:
+		charge_time += delta
+		if cancel_charge:
+			_enter(State.IDLE)
+		elif not attack_held or charge_time >= rules.charge_limit:
+			var attack := weapon.charged if charge_time >= rules.charge_threshold else weapon.normal
+			if not _start_attack(attack):
+				_enter(State.IDLE)
+		return
 	if remaining == 0.0:
 		match state:
-			State.WINDUP: _enter(State.ACTIVE, rules.active)
-			State.ACTIVE: _enter(State.RECOVERY, rules.recovery)
+			State.WINDUP: _enter(State.ACTIVE, current_attack.active)
+			State.ACTIVE: _enter(State.RECOVERY, current_attack.recovery)
 			State.RECOVERY, State.DODGING, State.STUNNED, State.KNOCKBACK: _enter(State.IDLE)
 	if state != State.IDLE and state != State.BLOCKING:
 		return
@@ -55,12 +79,40 @@ func tick(delta: float, blocking: bool, action: Action, move: Vector3, forward: 
 		dodge_wait = rules.dodge_cooldown
 		forced_velocity = (forward if move.is_zero_approx() else move.normalized()) * rules.dodge_speed
 		_enter(State.DODGING, rules.dodge_duration)
-	elif action == Action.ATTACK and not blocking and stamina >= rules.sword_cost:
-		stamina -= rules.sword_cost
-		targets.clear()
-		_enter(State.WINDUP, rules.windup)
+		return
+	if not blocking:
+		if action == Action.ATTACK and not cancel_charge and stamina >= weapon.normal.stamina_cost:
+			if attack_held:
+				charge_time = 0.0
+				_enter(State.CHARGING)
+			else:
+				_start_attack(weapon.normal)
+			return
+		if action == Action.SPECIAL and special_wait == 0.0 and _start_attack(weapon.special):
+			special_wait = weapon.special_cooldown
+			return
+	if blocking and state != State.BLOCKING:
+		parry_remaining = rules.parry_window
+	_enter(State.BLOCKING if blocking else State.IDLE)
+
+func _start_attack(attack: Attack) -> bool:
+	if stamina < attack.stamina_cost:
+		return false
+	stamina -= attack.stamina_cost
+	targets.clear()
+	current_attack = attack
+	if attack.radial:
+		var sphere := SphereShape3D.new()
+		sphere.radius = attack.reach
+		hit_shape.shape = sphere
+		hit_shape.position = Vector3.UP * 0.8
 	else:
-		_enter(State.BLOCKING if blocking else State.IDLE)
+		var box := BoxShape3D.new()
+		box.size = Vector3(attack.width, 1.2, attack.reach)
+		hit_shape.shape = box
+		hit_shape.position = Vector3(0, 0.8, -attack.reach * 0.5)
+	_enter(State.WINDUP, attack.windup)
+	return true
 
 func strike() -> void:
 	if state != State.ACTIVE:
@@ -74,28 +126,34 @@ func strike() -> void:
 			continue
 		var offset := victim.global_position - global_position
 		var direction := Vector3(offset.x, 0, offset.z).normalized()
-		if direction.dot(-global_basis.z) <= 0.0:
+		if not current_attack.radial and direction.dot(-global_basis.z) <= 0.0:
 			continue
 		var height := Vector3.UP * 0.65
 		var wall := PhysicsRayQueryParameters3D.create(global_position + height, victim.global_position + height, 1)
 		if not get_world_3d().direct_space_state.intersect_ray(wall).is_empty():
 			continue
 		targets[target_id] = true
-		victim.receive_hit(direction, rules.sword_damage, rules.knockback_speed)
+		victim.receive_hit(direction, current_attack, self)
+		if state != State.ACTIVE:
+			break
 
-func receive_hit(direction: Vector3, damage: float, impulse: float) -> void:
+func receive_hit(direction: Vector3, attack: Attack, attacker: SteelCombat = null) -> void:
 	if state == State.DEAD or (state == State.DODGING and remaining > rules.dodge_duration - rules.dodge_invulnerability):
 		return
+	var damage := attack.damage
 	if state == State.BLOCKING and (-direction).dot(-global_basis.z) >= rules.block_facing_dot:
-		stamina = maxf(0.0, stamina - rules.block_cost)
-		if stamina > 0.0:
-			health = maxf(0.0, health - damage * rules.block_damage_scale)
-			if health == 0.0:
-				_enter(State.DEAD, rules.respawn_delay)
+		if attacker != null and parry_remaining > 0.0 and stamina >= rules.parry_cost:
+			stamina -= rules.parry_cost
+			parry_remaining = 0.0
+			attacker._enter(State.STUNNED, rules.parry_stun)
 			return
-		_enter(State.STUNNED, rules.guard_break)
+		stamina = maxf(0.0, stamina - attack.guard_damage)
+		if stamina > 0.0:
+			damage *= 1.0 - weapon.block_efficiency
+		else:
+			_enter(State.STUNNED, rules.guard_break)
 	else:
-		forced_velocity = direction * impulse
+		forced_velocity = direction * attack.knockback
 		_enter(State.KNOCKBACK, rules.knockback_duration)
 	health = maxf(0.0, health - damage)
 	if health == 0.0:
@@ -105,16 +163,11 @@ func reset() -> void:
 	health = rules.max_health
 	stamina = rules.max_stamina
 	dodge_wait = 0.0
+	special_wait = 0.0
+	parry_remaining = 0.0
 	targets.clear()
 	_enter(State.IDLE)
 
 func _enter(next: State, duration: float = 0.0) -> void:
 	state = next
 	remaining = duration
-
-func _add_shape(area: Area3D, shape: Shape3D, at: Vector3) -> void:
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	collider.position = at
-	area.add_child(collider)
-	add_child(area)

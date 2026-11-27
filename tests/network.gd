@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Combat = preload("res://components/combat.gd")
 const Session = preload("res://core/session.gd")
 const MAIN = preload("res://main.tscn")
 
@@ -19,6 +20,7 @@ func _run() -> void:
 		await _client(port)
 
 func _host(port: int) -> void:
+	session.menu.weapon_selection.select(1)
 	session.host(port)
 	if not _check(session.local_id == 1, "host could not bind"):
 		return
@@ -26,6 +28,8 @@ func _host(port: int) -> void:
 	if not await _until(func() -> bool: return session.players.size() == 2, "client spawn"):
 		return
 	var remote: int = session.players.keys()[1]
+	if not _check(session.players[1].weapon.id == &"axe" and session.players[remote].weapon.id == &"spear", "authority equipment selection"):
+		return
 	var origin: Vector3 = session.players[remote].position
 	var own_origin: Vector3 = session.players[1].position
 	Input.action_press("move_up")
@@ -33,6 +37,8 @@ func _host(port: int) -> void:
 		return
 	Input.action_release("move_up")
 	if not _check(session.players[1].position.z < own_origin.z - 0.5, "host WASD"):
+		return
+	if not await _until(func() -> bool: return session.players[remote].combat.special_wait > 0.0, "host accepts spear special"):
 		return
 	if not await _until(func() -> bool: return session.players.size() == 1, "client despawn"):
 		return
@@ -50,10 +56,13 @@ func _client(port: int) -> void:
 	session.join("invalid", port)
 	if not _check(session.network == null, "invalid IP accepted"):
 		return
+	session.menu.weapon_selection.select(2)
 	session.join("127.0.0.1", port)
 	if not await _until(func() -> bool: return session.players.size() == 2, "roster"):
 		return
 	var player := session.players[session.local_id]
+	if not _check(player.weapon.id == &"spear" and session.players[1].weapon.id == &"axe", "replicated equipment"):
+		return
 	if not _check(session.camera.target == player and root.get_camera_3d() == session.camera, "local camera"):
 		return
 	var right := player.global_position + Vector3.RIGHT * 3.0
@@ -68,6 +77,13 @@ func _client(port: int) -> void:
 		"authority snapshots for both peers"):
 		return
 	Input.action_release("move_right")
+	await create_timer(0.25).timeout
+	var pre_thrust := player.position
+	session._send_action(Combat.Action.SPECIAL)
+	if not await _until(func() -> bool: return player.combat.special_wait > 0.0, "replicated cooldown"):
+		return
+	if not await _until(func() -> bool: return player.position.distance_to(pre_thrust) > 0.75, "replicated spear lunge"):
+		return
 	session._leave()
 	if not _check(session.players.is_empty() and root.get_camera_3d() == session.preview, "client cleanup"):
 		return

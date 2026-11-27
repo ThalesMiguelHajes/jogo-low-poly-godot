@@ -14,7 +14,7 @@ func _run() -> void:
 	session = MAIN.instantiate()
 	root.add_child(session)
 	if args[0] == "host":
-		if _defense():
+		if _defense() and _advanced_attacks():
 			await _host(int(args[1]))
 	else:
 		await _client(int(args[1]))
@@ -23,28 +23,78 @@ func _defense() -> bool:
 	var fighter := Combat.new()
 	root.add_child(fighter)
 	var rules := fighter.rules
+	var attack := fighter.weapon.normal
 	var forward := Vector3.FORWARD
 	fighter.tick(0.016, true, Combat.Action.NONE, Vector3.ZERO, forward)
-	fighter.receive_hit(Vector3.BACK, rules.sword_damage, rules.knockback_speed)
-	var front_ok := is_equal_approx(fighter.health, rules.max_health - rules.sword_damage * rules.block_damage_scale)
-	front_ok = front_ok and is_equal_approx(fighter.stamina, rules.max_stamina - rules.block_cost)
-	fighter.receive_hit(forward, rules.sword_damage, rules.knockback_speed)
-	var rear_ok := fighter.state == Combat.State.KNOCKBACK and fighter.forced_velocity == forward * rules.knockback_speed
+	fighter.receive_hit(Vector3.BACK, attack)
+	var front_ok := is_equal_approx(fighter.health, rules.max_health - attack.damage * (1.0 - fighter.weapon.block_efficiency))
+	front_ok = front_ok and is_equal_approx(fighter.stamina, rules.max_stamina - attack.guard_damage)
+	fighter.receive_hit(forward, attack)
+	var rear_ok := fighter.state == Combat.State.KNOCKBACK and fighter.forced_velocity == forward * attack.knockback
 	fighter.reset()
-	fighter.stamina = rules.block_cost * 0.5
+	fighter.stamina = attack.guard_damage * 0.5
 	fighter.tick(0.016, true, Combat.Action.NONE, Vector3.ZERO, forward)
-	fighter.receive_hit(Vector3.BACK, rules.sword_damage, rules.knockback_speed)
+	fighter.receive_hit(Vector3.BACK, attack)
 	var break_ok := fighter.state == Combat.State.STUNNED and fighter.stamina == 0.0
 	fighter.reset()
 	fighter.tick(0.016, false, Combat.Action.DODGE, Vector3.RIGHT, forward)
 	var dodge_ok := fighter.forced_velocity == Vector3.RIGHT * rules.dodge_speed
-	fighter.receive_hit(forward, rules.sword_damage, rules.knockback_speed)
+	fighter.receive_hit(forward, attack)
 	dodge_ok = dodge_ok and fighter.health == rules.max_health
 	dodge_ok = dodge_ok and fighter.stamina == rules.max_stamina - rules.dodge_cost
 	fighter.tick(rules.dodge_duration + 0.01, false, Combat.Action.DODGE, Vector3.RIGHT, forward)
 	dodge_ok = dodge_ok and fighter.state == Combat.State.IDLE
 	fighter.free()
 	return _check(front_ok and rear_ok and break_ok and dodge_ok, "directional defense, guard break, dodge cost and cooldown")
+
+func _advanced_attacks() -> bool:
+	var fighter := Combat.new()
+	var opponent := Combat.new()
+	root.add_child(fighter)
+	root.add_child(opponent)
+	var rules := fighter.rules
+	var forward := Vector3.FORWARD
+
+	fighter.tick(0.016, false, Combat.Action.ATTACK, Vector3.ZERO, forward, true)
+	fighter.tick(0.05, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	var quick := fighter.current_attack == fighter.weapon.normal and fighter.state == Combat.State.WINDUP
+
+	fighter.reset()
+	fighter.tick(0.016, false, Combat.Action.ATTACK, Vector3.ZERO, forward, true)
+	fighter.tick(rules.charge_threshold + 0.01, false, Combat.Action.NONE, Vector3.ZERO, forward, true)
+	var held := fighter.state == Combat.State.CHARGING and fighter.stamina == rules.max_stamina
+	fighter.tick(0.016, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	var charged := fighter.current_attack == fighter.weapon.charged
+	charged = charged and fighter.stamina == rules.max_stamina - fighter.weapon.charged.stamina_cost
+
+	fighter.reset()
+	fighter.tick(0.016, true, Combat.Action.NONE, Vector3.ZERO, forward)
+	fighter.receive_hit(Vector3.BACK, opponent.weapon.normal, opponent)
+	var parried := fighter.health == rules.max_health and opponent.state == Combat.State.STUNNED
+	parried = parried and fighter.stamina == rules.max_stamina - rules.parry_cost
+	fighter.receive_hit(Vector3.BACK, opponent.weapon.normal, opponent)
+	parried = parried and fighter.health < rules.max_health
+
+	fighter.reset()
+	fighter.tick(0.016, false, Combat.Action.SPECIAL, Vector3.ZERO, forward)
+	var spin := fighter.current_attack.radial and fighter.hit_shape.shape is SphereShape3D
+	var previous_wait := fighter.special_wait
+	fighter.tick(fighter.current_attack.windup + 0.01, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	fighter.tick(fighter.current_attack.active + 0.01, false, Combat.Action.NONE, Vector3.ZERO, forward)
+	fighter.tick(fighter.current_attack.recovery + 0.01, false, Combat.Action.SPECIAL, Vector3.ZERO, forward)
+	spin = spin and fighter.special_wait > 0.0 and fighter.special_wait < previous_wait
+	spin = spin and fighter.state == Combat.State.IDLE
+
+	fighter.reset()
+	fighter.tick(0.016, true, Combat.Action.NONE, Vector3.ZERO, forward)
+	fighter.tick(rules.parry_window + 0.01, true, Combat.Action.NONE, Vector3.ZERO, forward)
+	opponent.weapon = Combat.Catalog.find(&"axe")
+	fighter.receive_hit(Vector3.BACK, opponent.weapon.special, opponent)
+	var axe_break := fighter.state == Combat.State.STUNNED and fighter.stamina == 0.0
+
+	fighter.free()
+	opponent.free()
+	return _check(quick and held and charged and parried and spin and axe_break, "charged attack, parry and weapon specials")
 
 func _host(port: int) -> void:
 	session.host(port)
@@ -62,12 +112,12 @@ func _host(port: int) -> void:
 	if not await _until(func() -> bool: return defender.combat.health < rules.max_health, "first remote hit"):
 		return
 	await create_timer(0.25).timeout
-	if not _check(is_equal_approx(defender.combat.health, rules.max_health - rules.sword_damage), "only one hit in active window"):
+	if not _check(is_equal_approx(defender.combat.health, rules.max_health - attacker.weapon.normal.damage), "only one hit in active window"):
 		return
 	if not _check(defender.position.z < -1.7, "knockback displacement"):
 		return
 	defender.position = Vector3(0, 0, -1.35)
-	if not await _until(func() -> bool: return defender.combat.health < rules.max_health - rules.sword_damage, "second remote hit"):
+	if not await _until(func() -> bool: return defender.combat.health < rules.max_health - attacker.weapon.normal.damage, "second remote hit"):
 		return
 	await create_timer(0.25).timeout
 	defender.position = Vector3(0, 0, -1.35)
@@ -93,6 +143,7 @@ func _client(port: int) -> void:
 			session._send_local_input(Vector2.ZERO, 0.0, false)
 			await physics_frame
 		session._send_action(Combat.Action.ATTACK)
+		session._send_action(Combat.Action.RELEASE_ATTACK)
 		if swing == 0:
 			if not await _until(func() -> bool: return attacker.combat.stamina < attacker.combat.rules.max_stamina, "replicated stamina cost"):
 				return

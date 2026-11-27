@@ -1,0 +1,54 @@
+[gd_resource type="Resource" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://resources/weapon_data.gd" id="1"]
+[ext_resource type="Script" path="res://resources/attack_data.gd" id="2"]
+
+[sub_resource type="Resource" id="normal"]
+script = ExtResource("2")
+damage = 34
+reach = 1.75
+width = 1.65
+windup = 0.19
+active = 0.12
+recovery = 0.36
+stamina_cost = 18
+knockback = 7
+guard_damage = 24
+
+[sub_resource type="Resource" id="charged"]
+script = ExtResource("2")
+damage = 48
+reach = 1.9
+width = 1.75
+windup = 0.26
+active = 0.14
+recovery = 0.5
+stamina_cost = 28
+knockback = 9
+guard_damage = 34
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("2")
+damage = 28
+reach = 1.85
+width = 1.65
+windup = 0.24
+active = 0.16
+recovery = 0.48
+stamina_cost = 32
+knockback = 8
+guard_damage = 24
+radial = true
+
+[resource]
+script = ExtResource("1")
+id = &"longsword"
+display_name = "Espada longa"
+description = "Alcance e ritmo equilibrados."
+weapon_type = &"longsword"
+normal = SubResource("normal")
+charged = SubResource("charged")
+special = SubResource("special")
+special_name = "Giro da espada"
+grip_size = Vector3(0.12, 0.12, 0.42)
+blade_size = Vector3(0.17, 0.2, 0.62)

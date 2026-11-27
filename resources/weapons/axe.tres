@@ -1,0 +1,56 @@
+[gd_resource type="Resource" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://resources/weapon_data.gd" id="1"]
+[ext_resource type="Script" path="res://resources/attack_data.gd" id="2"]
+
+[sub_resource type="Resource" id="normal"]
+script = ExtResource("2")
+damage = 43
+reach = 1.6
+width = 1.75
+windup = 0.31
+active = 0.13
+recovery = 0.48
+stamina_cost = 25
+knockback = 8
+guard_damage = 32
+
+[sub_resource type="Resource" id="charged"]
+script = ExtResource("2")
+damage = 61
+reach = 1.75
+width = 1.85
+windup = 0.38
+active = 0.16
+recovery = 0.56
+stamina_cost = 39
+knockback = 11
+guard_damage = 40
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("2")
+damage = 38
+reach = 1.7
+width = 1.55
+windup = 0.32
+active = 0.15
+recovery = 0.56
+stamina_cost = 36
+knockback = 9
+guard_damage = 100
+
+[resource]
+script = ExtResource("1")
+id = &"axe"
+display_name = "Machado de guerra"
+description = "Golpes lentos e forte pressão contra a guarda."
+weapon_type = &"axe"
+normal = SubResource("normal")
+charged = SubResource("charged")
+special = SubResource("special")
+special_name = "Quebra de guarda"
+grip_size = Vector3(0.12, 0.12, 0.65)
+blade_size = Vector3(0.56, 0.2, 0.31)
+movement_scale = 0.92
+block_efficiency = 0.68
+special_cooldown = 5.0

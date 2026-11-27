@@ -4,6 +4,7 @@ var health: ProgressBar
 var stamina: ProgressBar
 var status: Label
 var panel: PanelContainer
+var special: Label
 
 func _ready() -> void:
 	panel = PanelContainer.new()
@@ -19,15 +20,20 @@ func _ready() -> void:
 	stamina = _meter(column, "Stamina", Color("#c7a94a"))
 	status = Label.new()
 	column.add_child(status)
+	special = Label.new()
+	column.add_child(special)
 	panel.hide()
 
-func update_values(life: float, max_life: float, energy: float, max_energy: float, active: bool) -> void:
+func update_values(combat: SteelCombat, active: bool) -> void:
 	panel.visible = active
-	health.max_value = max_life
-	stamina.max_value = max_energy
-	health.value = life
-	stamina.value = energy
-	status.text = "Espada longa" if life > 0 else "Aguardando respawn"
+	health.max_value = combat.rules.max_health
+	stamina.max_value = combat.rules.max_stamina
+	health.value = combat.health
+	stamina.value = combat.stamina
+	status.text = combat.weapon.display_name if combat.health > 0 else "Aguardando respawn"
+	special.visible = combat.health > 0
+	var cooldown := " (%.1f s)" % combat.special_wait if combat.special_wait > 0.0 else ""
+	special.text = "Q · " + combat.weapon.special_name + cooldown
 
 func _meter(column: VBoxContainer, label_text: String, color: Color) -> ProgressBar:
 	var label := Label.new()

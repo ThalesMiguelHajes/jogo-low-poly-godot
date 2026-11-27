@@ -1,0 +1,56 @@
+[gd_resource type="Resource" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://resources/weapon_data.gd" id="1"]
+[ext_resource type="Script" path="res://resources/attack_data.gd" id="2"]
+
+[sub_resource type="Resource" id="normal"]
+script = ExtResource("2")
+damage = 27
+reach = 2.45
+width = 0.68
+windup = 0.17
+active = 0.13
+recovery = 0.34
+stamina_cost = 16
+knockback = 6
+guard_damage = 20
+
+[sub_resource type="Resource" id="charged"]
+script = ExtResource("2")
+damage = 40
+reach = 2.65
+width = 0.78
+windup = 0.24
+active = 0.15
+recovery = 0.47
+stamina_cost = 26
+knockback = 8
+guard_damage = 28
+
+[sub_resource type="Resource" id="special"]
+script = ExtResource("2")
+damage = 32
+reach = 2.7
+width = 0.68
+windup = 0.19
+active = 0.19
+recovery = 0.42
+stamina_cost = 28
+knockback = 8
+guard_damage = 23
+advance_speed = 8.0
+
+[resource]
+script = ExtResource("1")
+id = &"spear"
+display_name = "Lança"
+description = "Estocadas longas e estreitas."
+weapon_type = &"spear"
+normal = SubResource("normal")
+charged = SubResource("charged")
+special = SubResource("special")
+special_name = "Estocada com avanço"
+grip_size = Vector3(0.1, 0.1, 1.15)
+blade_size = Vector3(0.15, 0.13, 0.34)
+movement_scale = 0.97
+block_efficiency = 0.72
