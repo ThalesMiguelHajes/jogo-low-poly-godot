@@ -21,3 +21,5 @@ Se houver timeout, permita a entrada da porta UDP escolhida no firewall do host 
 A versão 7 acrescenta preferência de equipe ao perfil e replica placar de equipe, dono da colina e estado das bandeiras. O host calcula esses objetivos por proximidade e estado dos jogadores. Os clientes desenham os marcadores e o HUD a partir do estado enviado pelo host.
 
 A versão 8 envia os apertos e solturas de ataque e defesa como intenções confiáveis. O host encaminha esses inputs para combate ou interação conforme a posse do objeto. Os snapshots incluem variante e tempo da animação, feedback de impacto e o tipo de soltura do objeto.
+
+A versão 9 exige o mesmo balanceamento do machado em host e clientes, para que os rastros acompanhem o alcance usado pelo host.

@@ -24,3 +24,4 @@
 - Preferência de equipe, fogo amigo, placares de equipe e indicadores de objetivos no HUD.
 - Arremesso no botão de ataque e soltura no botão de defesa enquanto carrega um objeto.
 - Armas presas ao rig, animações de golpe por fase, rastros e faíscas de impacto, bloqueio e parry.
+- Machado com cortes laterais de maior alcance e giro radial que consome 60 de stamina.

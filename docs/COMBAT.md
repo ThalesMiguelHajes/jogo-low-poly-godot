@@ -4,7 +4,7 @@ O host executa a preparação, a janela ativa e a recuperação da arma equipada
 
 O bloqueio direcional reduz dano e consome stamina. Esgotar a stamina provoca quebra de guarda e atordoamento. A esquiva consome stamina, usa a direção de movimento ou mira e tem cooldown e invulnerabilidade parcial. O knockback usa o movimento com colisão do CharacterBody3D. Após morrer, o personagem reaparece no ponto do seu slot de entrada com vida e stamina cheias.
 
-Os valores ficam no Resource da arma equipada. Ataques carregados, parry e habilidades especiais estão no escopo da fase 03.
+Os valores ficam no Resource da arma equipada. O machado usa cortes laterais como a espada. Seu alcance frontal é de 2,20 m no ataque normal e 2,40 m no carregado. O custo é de 32 e 46 pontos de stamina, respectivamente. **Q** ativa o Giro do Machado, que acerta ao redor em um raio de 2,40 m e gasta 60 de stamina.
 
 ## Animações e feedback
 

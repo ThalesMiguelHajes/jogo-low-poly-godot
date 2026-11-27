@@ -7,6 +7,7 @@ const Attack = preload("res://resources/attack_data.gd")
 @export var display_name: String
 @export var description: String
 @export var model: PackedScene
+@export var model_scale := Vector3(0.8, 0.8, 0.8)
 @export var icon: Texture2D
 @export var weapon_type: StringName
 @export var normal: Attack

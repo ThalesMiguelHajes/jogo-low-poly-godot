@@ -7,63 +7,56 @@
 
 [sub_resource type="Resource" id="normal"]
 script = ExtResource("2")
-motion = 1
-animation = &"2H_Melee_Attack_Chop"
-contact_pose = 0.39
-finish_pose = 0.58
 damage = 43
-reach = 1.6
-width = 1.75
-windup = 0.31
-active = 0.13
-recovery = 0.48
-stamina_cost = 25
+reach = 2.2
+width = 1.95
+windup = 0.27
+active = 0.15
+recovery = 0.46
+stamina_cost = 32
 knockback = 8
-guard_damage = 32
+guard_damage = 35
 
 [sub_resource type="Resource" id="charged"]
 script = ExtResource("2")
-motion = 1
-animation = &"2H_Melee_Attack_Chop"
-contact_pose = 0.39
-finish_pose = 0.58
 damage = 61
-reach = 1.75
-width = 1.85
-windup = 0.38
-active = 0.16
-recovery = 0.56
-stamina_cost = 39
+reach = 2.4
+width = 2.1
+windup = 0.33
+active = 0.17
+recovery = 0.54
+stamina_cost = 46
 knockback = 11
-guard_damage = 40
+guard_damage = 45
 
 [sub_resource type="Resource" id="special"]
 script = ExtResource("2")
-motion = 1
-animation = &"2H_Melee_Attack_Chop"
-contact_pose = 0.39
-finish_pose = 0.58
+motion = 3
+animation = &"2H_Melee_Attack_Spin"
+contact_pose = 0.22
+finish_pose = 0.72
 damage = 38
-reach = 1.7
-width = 1.55
-windup = 0.32
-active = 0.15
-recovery = 0.56
-stamina_cost = 36
+reach = 2.4
+windup = 0.34
+active = 0.24
+recovery = 0.66
+stamina_cost = 60
 knockback = 9
-guard_damage = 100
+guard_damage = 46
+radial = true
 
 [resource]
 script = ExtResource("1")
 id = &"axe"
 display_name = "Machado de guerra"
-description = "Golpes lentos e forte pressão contra a guarda."
+description = "Cortes largos de maior alcance e alto custo de stamina."
 model = ExtResource("3")
+model_scale = Vector3(0.86, 1.36, 0.88)
 weapon_type = &"axe"
 normal = SubResource("normal")
 charged = SubResource("charged")
 special = SubResource("special")
-special_name = "Quebra de guarda"
+special_name = "Giro do machado"
 grip_size = Vector3(0.12, 0.12, 0.65)
 blade_size = Vector3(0.56, 0.2, 0.31)
 movement_scale = 0.92

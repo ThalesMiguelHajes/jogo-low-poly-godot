@@ -109,7 +109,7 @@ func _show_weapon() -> void:
 		return
 	if weapon.model != null:
 		var model := weapon.model.instantiate() as Node3D
-		model.scale = Vector3.ONE * 0.80
+		model.scale = weapon.model_scale
 		weapon_socket.add_child(model)
 	else:
 		_box(Vector3(0, weapon.grip_size.z * 0.27, 0),

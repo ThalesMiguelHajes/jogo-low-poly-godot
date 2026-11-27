@@ -15,7 +15,7 @@ func _run() -> void:
 	session = MAIN.instantiate()
 	root.add_child(session)
 	if args[0] == "host":
-		if _defense() and _advanced_attacks():
+		if _defense() and _advanced_attacks() and await _axe_range_and_spin():
 			await _host(int(args[1]))
 	else:
 		await _client(int(args[1]))
@@ -86,16 +86,50 @@ func _advanced_attacks() -> bool:
 	spin = spin and fighter.special_wait > 0.0 and fighter.special_wait < previous_wait
 	spin = spin and fighter.state == Combat.State.IDLE
 
-	fighter.reset()
-	fighter.tick(0.016, true, Combat.Action.NONE, Vector3.ZERO, forward)
-	fighter.tick(rules.parry_window + 0.01, true, Combat.Action.NONE, Vector3.ZERO, forward)
-	opponent.weapon = Combat.Catalog.find(&"axe")
-	fighter.receive_hit(Vector3.BACK, opponent.weapon.special, opponent)
-	var axe_break := fighter.state == Combat.State.STUNNED and fighter.stamina == 0.0
-
 	fighter.free()
 	opponent.free()
-	return _check(quick and held and charged and parried and spin and axe_break, "charged attack, parry and weapon specials")
+	return _check(quick and held and charged and parried and spin, "charged attack, parry and sword special")
+
+func _axe_range_and_spin() -> bool:
+	var fighter := Combat.new()
+	var forward_target := Combat.new()
+	var rear_target := Combat.new()
+	forward_target.position = Vector3.FORWARD * 2.44
+	rear_target.position = Vector3.BACK * 2.44
+	root.add_child(fighter)
+	root.add_child(forward_target)
+	root.add_child(rear_target)
+	var sword := fighter.weapon
+	fighter.weapon = Combat.Catalog.find(&"axe")
+	var axe := fighter.weapon
+	var costs := axe.normal.stamina_cost > sword.normal.stamina_cost and axe.charged.stamina_cost > sword.charged.stamina_cost
+	var styles := axe.normal.animation == sword.normal.animation and axe.charged.reach > sword.charged.reach
+	fighter.tick(0.016, false, Combat.Action.ATTACK, Vector3.ZERO, Vector3.FORWARD)
+	await physics_frame
+	await physics_frame
+	fighter.tick(axe.normal.windup + 0.01, false, Combat.Action.NONE, Vector3.ZERO, Vector3.FORWARD)
+	fighter.strike()
+	var reach := forward_target.health == forward_target.rules.max_health - axe.normal.damage
+	reach = reach and rear_target.health == rear_target.rules.max_health
+	forward_target.reset()
+	fighter.reset()
+	fighter.stamina = axe.special.stamina_cost - 2.0
+	fighter.tick(0.016, false, Combat.Action.SPECIAL, Vector3.ZERO, Vector3.FORWARD)
+	var requires_stamina := fighter.state == Combat.State.IDLE and fighter.special_wait == 0.0
+	fighter.reset()
+	fighter.tick(0.016, false, Combat.Action.SPECIAL, Vector3.ZERO, Vector3.FORWARD)
+	var spent := fighter.stamina == fighter.rules.max_stamina - axe.special.stamina_cost
+	await physics_frame
+	await physics_frame
+	fighter.tick(axe.special.windup + 0.01, false, Combat.Action.NONE, Vector3.ZERO, Vector3.FORWARD)
+	fighter.strike()
+	fighter.strike()
+	var radial := forward_target.health == forward_target.rules.max_health - axe.special.damage
+	radial = radial and rear_target.health == rear_target.rules.max_health - axe.special.damage
+	fighter.free()
+	forward_target.free()
+	rear_target.free()
+	return _check(costs and styles and reach and requires_stamina and spent and radial, "axe cuts at range and its costly spin hits front and rear once")
 
 func _host(port: int) -> void:
 	session.host(port)
